@@ -365,7 +365,8 @@ export const Navbar = () => {
             className="fixed inset-0 top-[53px] bg-black/60 backdrop-blur-[2px] z-40 md:hidden"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 max-h-[82dvh] overflow-y-auto">
+          <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 pb-6 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 h-[calc(100dvh-53px)] overflow-y-auto flex flex-col justify-between">
+            <div className="space-y-3">
             <div className="flex items-center gap-2.5 p-3 rounded-md bg-[#08090C] border border-white/[0.08]">
               <div className="w-8 h-8 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center font-bold text-xs shrink-0">
                 {user.name ? user.name.charAt(0).toUpperCase() : "U"}
@@ -459,8 +460,9 @@ export const Navbar = () => {
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>
           </div>
+          </div>
 
-          <div className="pt-2 border-t border-white/[0.08]">
+          <div className="pt-3 border-t border-white/[0.08] shrink-0">
             <Button
               variant="danger"
               size="sm"
