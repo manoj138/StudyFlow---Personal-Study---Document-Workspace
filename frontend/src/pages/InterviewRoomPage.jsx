@@ -341,11 +341,11 @@ export const InterviewRoomPage = () => {
   // Clean question text so leaked answers or headers are NEVER displayed in the question card
   const getCleanQuestionText = (qStr) => {
     if (!qStr) return "";
-    let clean = qStr.replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "");
+    let clean = qStr.replace(/^.*?\(\d+\s*questions?\)\s*/i, "");
     clean = clean.replace(/^Q(?:uestion)?\s*\d*[\):.-]\s*/i, "");
     clean = clean.replace(/^[:.)-\s]+/, "");
-    // Check if answer is leaked inside question
-    const ansIdx = clean.search(/\s+(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s+/i);
+    // Check if answer is leaked inside question (strict match so words like "answer" or "transactions" aren't truncated)
+    const ansIdx = clean.search(/\s+(?:ans(?:wer)?\s*[:.)\-]|\bans|\bA\s*[\):\-])\s+/i);
     if (ansIdx !== -1) {
       clean = clean.slice(0, ansIdx);
     }
@@ -357,43 +357,59 @@ export const InterviewRoomPage = () => {
     if (!qObj) return "";
     let ans = qObj.answer || "";
     // If answer was placeholder or fallback, but question contained leaked answer
-    const leakedMatch = qObj.question?.match(/\s+(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s+([\s\S]*)$/i);
+    const leakedMatch = qObj.question?.match(/\s+(?:ans(?:wer)?\s*[:.)\-]|\bans|\bA\s*[\):\-])\s+([\s\S]*)$/i);
     if (leakedMatch && (!ans || ans.includes("Review core concept") || ans.includes("Review the model answer"))) {
       ans = leakedMatch[1].trim();
     }
     return ans.replace(/^ans(?:wer)?\s*[:.)-]?\s*/i, "").trim();
   };
 
-  // Helper to render code snippets inside technical answers
-  const renderAnswerContent = (text) => {
+  // Helper to render code snippets inside technical questions & answers
+  const renderFormattedContent = (text, isQuestion = false) => {
     if (!text) return null;
+    const textClass = isQuestion
+      ? "text-base sm:text-lg font-semibold text-zinc-100 leading-snug whitespace-pre-wrap"
+      : "text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap font-sans my-2";
+
     if (text.includes("```")) {
       const parts = text.split(/(```[\s\S]*?```)/g);
       return parts.map((part, i) => {
+        if (!part.trim()) return null;
         if (part.startsWith("```") && part.endsWith("```")) {
           const lines = part.slice(3, -3).trim().split("\n");
           const firstLine = lines[0].trim();
-          const lang = ["javascript", "js", "html", "css", "json", "bash", "ts", "typescript"].includes(
-            firstLine.toLowerCase()
-          )
+          const knownLangs = [
+            "javascript", "js", "jsx", "tsx", "ts", "typescript",
+            "html", "css", "json", "bash", "sh", "text", "plaintext", "sql", "python", "java"
+          ];
+          const lang = knownLangs.includes(firstLine.toLowerCase())
             ? firstLine.toLowerCase()
             : "javascript";
-          const code = (lang === firstLine.toLowerCase() ? lines.slice(1) : lines).join("\n");
+          const code = (knownLangs.includes(firstLine.toLowerCase()) ? lines.slice(1) : lines).join("\n");
           return <CodeSnippet key={i} code={code} language={lang} className="my-3" />;
         }
-        return (
-          <p key={i} className="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap font-sans my-2">
+        return isQuestion ? (
+          <h2 key={i} className={textClass}>
+            {part.trim()}
+          </h2>
+        ) : (
+          <p key={i} className={textClass}>
             {part}
           </p>
         );
       });
     }
-    return (
+
+    return isQuestion ? (
+      <h2 className={textClass}>{text}</h2>
+    ) : (
       <p className="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap font-sans">
         {text}
       </p>
     );
   };
+
+  const renderAnswerContent = (text) => renderFormattedContent(text, false);
 
   if (loading) {
     return (
@@ -681,9 +697,9 @@ export const InterviewRoomPage = () => {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <h2 className="text-base sm:text-lg font-semibold text-zinc-100 leading-snug">
-              {getCleanQuestionText(currentQuestion.question)}
-            </h2>
+            <div className="space-y-2">
+              {renderFormattedContent(getCleanQuestionText(currentQuestion.question), true)}
+            </div>
 
             {/* Spacebar Reveal Button */}
             <Button

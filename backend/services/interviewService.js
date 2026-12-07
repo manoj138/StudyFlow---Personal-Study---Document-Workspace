@@ -63,37 +63,126 @@ export const extractTextFromFile = async (filePath) => {
  */
 export const parseQuestionsHeuristic = (rawText, defaultTopic = "General") => {
   if (!rawText) return [];
-  
+
   let cleaned = rawText.replace(/\r\n/g, "\n");
 
-  // 1. Markdown Normalization: Clean bold and heading markers around Q/A
-  cleaned = cleaned.replace(/\*\*(?:ans(?:wer)?)\s*[:.)-]?\*\*/gi, "Ans: ");
-  cleaned = cleaned.replace(/\*\*(?:q(?:uestion)?\s*\d*)\s*[:.)-]?\*\*/gi, "Q: ");
-  cleaned = cleaned.replace(/\*\*(?:marathi\s+explanation|मराठी\s+स्पष्टीकरण)\s*[:.)-]?\*\*/gi, "मराठी स्पष्टीकरण: ");
-  cleaned = cleaned.replace(/^[ \t]*#{1,4}\s+/gm, "");
+  // Protect fenced code blocks so markdown stripping, section headers, or Q/A words inside code never split chunks
+  const codeBlocks = [];
+  cleaned = cleaned.replace(/```[\s\S]*?```/g, (match) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(match);
+    return `<<<CODE_BLOCK_${idx}>>>`;
+  });
+
+  const restoreCodeBlocks = (str) =>
+    str.replace(/<<<CODE_BLOCK_(\d+)>>>/g, (_, idx) => codeBlocks[Number(idx)] ?? "");
+
+  // Normalize bold Q lines like `**Q1: What is MERN Stack?**` -> `Q1: What is MERN Stack?`
+  cleaned = cleaned.replace(
+    /^[ \t]*(?:#{1,4}\s*)?\*{1,2}(Q(?:uestion)?\s*\d*\s*[:.)\-][\s\S]*?)\*{1,2}[ \t]*$/gim,
+    "$1"
+  );
+  // Normalize bold Q markers without closing `**` on the same line or with bold right after Q tag (e.g. `**Q1:** Question`)
+  cleaned = cleaned.replace(
+    /^[ \t]*(?:#{1,4}\s*)?\*{1,2}(Q(?:uestion)?\s*\d*\s*[:.)\-])\*{0,2}/gim,
+    "$1"
+  );
+  // Strip heading markers before explicit Q tags (e.g. `## Q179: ...`)
+  cleaned = cleaned.replace(/^[ \t]*#{1,4}\s*(Q(?:uestion)?\s*\d*\s*[:.)\-])/gim, "$1");
+
+  // Extract section headers (e.g. `# PART 2 – REACT.JS`) as category markers & remove horizontal rules
+  cleaned = cleaned.replace(
+    /^[ \t]*#{1,4}\s*(?:PART\s*\d+\s*[–\-:]\s*)?(.+?)[ \t]*$/gim,
+    (_, heading) => {
+      const cleanHeading = heading.replace(/\*{1,2}/g, "").trim();
+      if (!cleanHeading) return "";
+      return `<<<SECTION_CAT:${cleanHeading}>>>`;
+    }
+  );
+  cleaned = cleaned.replace(/^[ \t]*(?:---+|___+|\*\*\*+)[ \t]*$/gm, "");
+
+  // Normalize Ans / Marathi markers
+  cleaned = cleaned.replace(/\*{1,2}(ans(?:wer)?\s*[:.)\-]?)\*{1,2}/gi, "\n$1 ");
+  cleaned = cleaned.replace(/^[ \t]*\*{1,2}(ans(?:wer)?\s*[:.)\-])/gim, "$1");
+  cleaned = cleaned.replace(/\*\*(?:marathi\s+explanation|मराठी\s+स्पष्टीकरण)\s*[:.)\-]?\*\*/gi, "मराठी स्पष्टीकरण: ");
+
+  const cleanTrailingUnmatchedBold = (str) => {
+    const boldCount = (str.match(/\*\*/g) || []).length;
+    if (boldCount % 2 === 1) {
+      return str.replace(/\*{1,2}\s*$/, "").trim();
+    }
+    return str;
+  };
+
+  const splitAnswerAndCategories = (rawAns, fallbackCategory) => {
+    let nextCategoryAfter = fallbackCategory;
+    let text = rawAns;
+
+    const catMatches = [...text.matchAll(/<<<SECTION_CAT:([\s\S]*?)>>>/g)];
+    if (catMatches.length > 0) {
+      nextCategoryAfter = catMatches[catMatches.length - 1][1].trim() || fallbackCategory;
+      text = text.replace(/<<<SECTION_CAT:[\s\S]*?>>>/g, "");
+    }
+
+    text = text.replace(/(?:\n\s*---\s*)+$/g, "").trim();
+    return { cleanedAns: text, nextCategoryAfter };
+  };
 
   const questions = [];
 
-  // Strategy 1: Explicit Q-tag Chunk Parser (Q ), Q:, Q1), Question 1:, etc.)
-  // Bullet points like 1), 2) or 1., 2. inside answers are NEVER treated as questions!
-  const hasQTag = /(?:^|\n|\s)Q(?:uestion)?\s*\d*\s*[\):.-]/i.test(cleaned);
-  if (hasQTag) {
-    const chunks = cleaned.split(/(?:^|\n|\s+)(?=Q(?:uestion)?\s*\d*[\):.-])/gi);
+  // Strategy 1: Explicit Q-tag Chunk Parser (Q ), Q:, Q1:, Q1), Question 1:, etc.)
+  // Supports both line-start Q tags (`Q1:`, `Q250:`) and inline `Q ) ... ans ...` formats
+  // without false-positives on prose words like "question." or "transactions".
+  const hasLineQTag = /(?:^|\n)[ \t]*Q(?:uestion)?\s*(?:\d+\s*[\):.-]|[\):])/im.test(cleaned);
+  const hasInlineQTag = /\s+(?:Q|Question)\s*\d*\s*[\):]/m.test(cleaned);
+
+  if (hasLineQTag || hasInlineQTag) {
+    const splitRegex = /(?:(?:^|\n)[ \t]*(?=[Qq](?:uestion)?\s*(?:\d+\s*[\):.-]|[\):]))|\s+(?=(?:Q|Question)\s*\d*\s*[\):]))/g;
+    const chunks = cleaned.split(splitRegex);
+    let activeCategory = defaultTopic;
+
     for (const chunk of chunks) {
       const trimmed = chunk.trim();
       if (!trimmed) continue;
 
-      const m = trimmed.match(/^Q(?:uestion)?\s*\d*[\):.-]\s*([\s\S]*?)(?:\s+(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s+)([\s\S]*)$/i);
+      // Capture section headers that precede Q1 or sit inside non-Q chunks
+      const preCats = [...trimmed.matchAll(/<<<SECTION_CAT:([\s\S]*?)>>>/g)];
+      const isQChunk = /^[Qq](?:uestion)?\s*\d*\s*[\):.-]/.test(trimmed);
+      if (!isQChunk) {
+        if (preCats.length > 0) {
+          activeCategory = preCats[preCats.length - 1][1].trim() || activeCategory;
+        }
+        continue;
+      }
+
+      // Split into Question and Answer on explicit `Ans:` / `Answer:` / inline ` ans ` / `A:` markers
+      const m = trimmed.match(
+        /^[Qq](?:uestion)?\s*\d*[\):.-]\s*([\s\S]*?)(?:(?:\n|^)\s*(?:Ans(?:wer)?\s*[:.)\-]?|A\s*[\):\-])(?:\s+|$)|\s+(?:ans(?:wer)?\s*[:.)\-]|ans\b|\bA\s*[\):\-])\s+)([\s\S]*)$/i
+      );
+
       if (m) {
         let qText = m[1].trim();
         let aText = m[2].trim();
 
-        // Clean document titles or initial headers
-        qText = qText.replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").trim();
-        qText = qText.replace(/^[:.)-\s]+/, "").trim();
-        aText = aText.replace(/^ans(?:wer)?\s*[:.)-]?\s*/i, "").trim();
+        // Handle any section headers that appeared before the answer or at the end of the answer
+        const qCatRes = splitAnswerAndCategories(qText, activeCategory);
+        qText = qCatRes.cleanedAns;
 
-        if (qText.length > 3 && aText.length > 2) {
+        const aCatRes = splitAnswerAndCategories(aText, qCatRes.nextCategoryAfter);
+        aText = aCatRes.cleanedAns;
+        const categoryForThisQ = activeCategory;
+        activeCategory = aCatRes.nextCategoryAfter;
+
+        // Clean document titles or residual bold/Q markers
+        qText = qText.replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").trim();
+        qText = qText.replace(/^[:.)\-\s]+/, "").trim();
+        qText = cleanTrailingUnmatchedBold(qText);
+        qText = restoreCodeBlocks(qText).trim();
+
+        aText = aText.replace(/^ans(?:wer)?\s*[:.)\-]?\s*/i, "").trim();
+        aText = restoreCodeBlocks(aText).trim();
+
+        if (qText.length > 3 && aText.length >= 1) {
           let englishAns = aText;
           let marathiExp = "";
 
@@ -107,31 +196,37 @@ export const parseQuestionsHeuristic = (rawText, defaultTopic = "General") => {
             marathiExp = (parts[1] || "").trim();
           }
 
+          const finalCategory = categoryForThisQ || defaultTopic;
           questions.push({
             question: qText,
             answer: englishAns,
             marathiExplanation: marathiExp,
             keywords: extractKeywordsHeuristic(englishAns, 5),
             difficulty: "medium",
-            category: defaultTopic,
-            track: defaultTopic.toLowerCase().replace(/[^a-z0-9]/g, "_")
+            category: finalCategory,
+            track: finalCategory.toLowerCase().replace(/[^a-z0-9]/g, "_")
           });
         }
+      } else if (preCats.length > 0) {
+        activeCategory = preCats[preCats.length - 1][1].trim() || activeCategory;
       }
     }
   }
 
+  // Restore remaining markers before fallback strategies
+  const plainCleaned = restoreCodeBlocks(cleaned.replace(/<<<SECTION_CAT:([\s\S]*?)>>>/g, "$1"));
+
   // Strategy 2: Numbered questions with explicit answer tags (1. What is X? ans ... 2. What is Y? ans ...)
   if (questions.length === 0) {
-    const chunks = cleaned.split(/(?:^|\n)(?=\d+[\).]\s+)/g);
+    const chunks = plainCleaned.split(/(?:^|\n)(?=\d+[\).]\s+)/g);
     for (const chunk of chunks) {
       const trimmed = chunk.trim();
       if (!trimmed) continue;
 
-      const m = trimmed.match(/^\d+[\).]\s*([\s\S]*?)(?:\s+(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s+)([\s\S]*)$/i);
+      const m = trimmed.match(/^\d+[\).]\s*([\s\S]*?)(?:\s+(?:ans(?:wer)?\s*[:.)\-]|\bans\b|\bA\s*[\):\-])\s+)([\s\S]*)$/i);
       if (m) {
-        let qText = m[1].trim().replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").replace(/^[:.)-\s]+/, "").trim();
-        let aText = m[2].trim().replace(/^ans(?:wer)?\s*[:.)-]?\s*/i, "").trim();
+        let qText = m[1].trim().replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").replace(/^[:.)\-\s]+/, "").trim();
+        let aText = m[2].trim().replace(/^ans(?:wer)?\s*[:.)\-]?\s*/i, "").trim();
 
         if (qText.length > 3 && aText.length > 2) {
           questions.push({
@@ -150,11 +245,11 @@ export const parseQuestionsHeuristic = (rawText, defaultTopic = "General") => {
 
   // Strategy 3: Questions ending with '?' followed by ans/answer
   if (questions.length === 0) {
-    const qMarkPattern = /([\s\S]*?\?)\s*(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s*([\s\S]*?)(?=(?:[\s\S]*?\?\s*(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-]))|$)/gi;
+    const qMarkPattern = /([\s\S]*?\?)\s*(?:ans(?:wer)?\s*[:.)\-]|\bans\b|\bA\s*[\):\-])\s*([\s\S]*?)(?=(?:[\s\S]*?\?\s*(?:ans(?:wer)?\s*[:.)\-]|\bans\b|\bA\s*[\):\-]))|$)/gi;
     let match;
-    while ((match = qMarkPattern.exec(cleaned)) !== null) {
-      let q = (match[1] || "").trim().replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").replace(/^[:.)-\s]+/, "");
-      let a = (match[2] || "").trim().replace(/^ans(?:wer)?\s*[:.)-]?\s*/i, "");
+    while ((match = qMarkPattern.exec(plainCleaned)) !== null) {
+      let q = (match[1] || "").trim().replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").replace(/^[:.)\-\s]+/, "");
+      let a = (match[2] || "").trim().replace(/^ans(?:wer)?\s*[:.)\-]?\s*/i, "");
       if (q.length > 5 && a.length > 3) {
         questions.push({
           question: q,
@@ -193,7 +288,7 @@ export const parseQuestionsHeuristic = (rawText, defaultTopic = "General") => {
 
   // Strategy 5: Paragraph fallback only if nothing else matched
   if (questions.length === 0) {
-    const paragraphs = cleaned
+    const paragraphs = plainCleaned
       .split(/\n\s*\n/)
       .map((p) => p.trim())
       .filter((p) => p.length > 30);
@@ -228,8 +323,12 @@ export const sanitizeExtractedQuestions = (questions = [], defaultTopic = "Gener
     let q = String(item.question || "").trim();
     let a = String(item.answer || "").trim();
 
-    // Check if q has leaked answers (e.g. contains 'ans' or 'Q )')
-    if (/(?:ans(?:wer)?\s*[:.)-]?|Q\s*[\):.-])/i.test(q)) {
+    // Check if q has genuinely leaked answers or multiple inline Q tags (avoid false-positives like "answer?" or "transactions")
+    const hasLeakedQnOrAns =
+      /(?:\bans(?:wer)?\s*[:.)]|\bans\s+|(?:^|\s)Q\s*\d*\s*[\):])/.test(q) ||
+      /(?:^|\n)[ \t]*\*{0,2}Q(?:uestion)?\s*\d*\s*[\):.-]/i.test(q);
+
+    if (hasLeakedQnOrAns) {
       const splitItems = parseQuestionsHeuristic(q, item.category || defaultTopic);
       if (splitItems.length > 0) {
         sanitized.push(...splitItems);
@@ -237,7 +336,7 @@ export const sanitizeExtractedQuestions = (questions = [], defaultTopic = "Gener
       }
 
       // Single leaked answer match
-      const singleMatch = q.match(/^([\s\S]*?)(?:\s+(?:ans(?:wer)?\s*[:.)-]?|\bA\s*[\):.-])\s+)([\s\S]*)$/i);
+      const singleMatch = q.match(/^([\s\S]*?)(?:\s+(?:ans(?:wer)?\s*[:.)\-]|\bans\b|\bA\s*[\):\-])\s+)([\s\S]*)$/i);
       if (singleMatch) {
         q = singleMatch[1].trim();
         if (!a || a.includes("Review core concept") || a.includes("Review the model answer")) {
@@ -246,16 +345,18 @@ export const sanitizeExtractedQuestions = (questions = [], defaultTopic = "Gener
       }
     }
 
-    // Clean any residual headers, Markdown syntax, or Q markers from question
+    // Clean any residual headers, Markdown syntax, or Q markers from question (outside code blocks)
     q = q.replace(/^.*?\(?\d+\s*questions?\)?\s*/i, "").trim();
     q = q.replace(/^#{1,4}\s+/g, "").trim();
-    q = q.replace(/^\*{1,2}(.*?)\*{1,2}$/, "$1").trim();
+    if (!q.includes("```")) {
+      q = q.replace(/^\*{1,2}(.*?)\*{1,2}$/, "$1").trim();
+    }
     q = q.replace(/^Q(?:uestion)?\s*\d*[\):.-]\s*/i, "").trim();
-    q = q.replace(/^[:.)-\s]+/, "").trim();
+    q = q.replace(/^[:.)\-\s]+/, "").trim();
 
     // Clean answer
-    a = a.replace(/^ans(?:wer)?\s*[:.)-]?\s*/i, "").trim();
-    a = a.replace(/^\*{1,2}ans(?:wer)?\s*[:.)-]?\*{1,2}\s*/i, "").trim();
+    a = a.replace(/^ans(?:wer)?\s*[:.)\-]?\s*/i, "").trim();
+    a = a.replace(/^\*{1,2}ans(?:wer)?\s*[:.)\-]?\*{1,2}\s*/i, "").trim();
 
     // AUTO-STITCH REPAIR:
     // If the answer is truncated to < 5 words and ends with colon/comma/dash (e.g. "CPU components include:"),

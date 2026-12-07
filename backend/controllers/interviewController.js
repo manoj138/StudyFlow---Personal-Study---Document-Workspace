@@ -227,10 +227,10 @@ export const getInterviewSetById = async (req, res, next) => {
       });
     }
 
-    // Auto-heal dirty/merged questions or truncated answers if any
+    // Auto-heal genuinely dirty/merged questions or truncated answers if any
     const hasDirtyQuestions = interviewSet.questions?.some(
       (q) =>
-        /(?:ans(?:wer)?\s*[:.)-]?|Q\s*[\):.-])/i.test(q.question) ||
+        /(?:\bans(?:wer)?\s*[:.)\-]|\bans\s+|(?:^|\s)Q\s*\d*\s*[\):])/i.test(q.question) ||
         (q.answer && q.answer.split(/\s+/).length < 6 && /[:,\-–]\s*$/i.test(q.answer))
     );
 
