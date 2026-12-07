@@ -225,7 +225,7 @@ export const EnglishPolisherPage = () => {
       <PageHeader
         breadcrumb="STUDYFLOW // ENGLISH COACH"
         title="Daily English Sentence Polisher"
-        description="Speak or type your natural broken English — StudyFlow turns it into simple, grammatically correct, interview-ready English with clear Marathi explanations."
+        description="Speak or type your natural broken English — StudyFlow turns it into simple, grammatically correct, interview-ready English with clear explanations."
         badge="Spoken English"
       />
 
@@ -326,9 +326,9 @@ export const EnglishPolisherPage = () => {
               <CardTitle className="text-base sm:text-lg text-white">
                 {loading ? "Loading today's speaking topic..." : dailyTopic?.topic}
               </CardTitle>
-              {dailyTopic?.marathiHint && (
+              {(dailyTopic?.hint || dailyTopic?.marathiHint) && (
                 <CardDescription className="text-amber-300/90 text-xs">
-                  💡 हिंट (काय बोलावे): {dailyTopic.marathiHint}
+                  💡 Hint (What to say): {dailyTopic.hint || dailyTopic.marathiHint}
                 </CardDescription>
               )}
             </div>
@@ -393,7 +393,7 @@ export const EnglishPolisherPage = () => {
               placeholder={
                 isListening && activeMicTarget === "input"
                   ? "Listening... speak naturally in your own words!"
-                  : "तुमच्या स्वतःच्या इंग्लिशमध्ये लिहा किंवा 'Speak with Mic' दाबून बोला... (उदा. User login then token create and backend check)"
+                  : "Type in your own English or click 'Speak with Mic'... (e.g., User login then token create and backend check)"
               }
               className="w-full bg-[#08090C] border border-white/[0.1] rounded-lg p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 leading-relaxed"
             />
@@ -481,7 +481,7 @@ export const EnglishPolisherPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="p-3.5 rounded-lg bg-[#08090C] border border-rose-500/20 space-y-1.5">
                 <span className="text-[11px] font-mono uppercase text-rose-400">
-                  You Said (आधीचे वाक्य)
+                  You Said (Original)
                 </span>
                 <p className="text-sm text-zinc-300 leading-relaxed">
                   {result.originalText}
@@ -490,7 +490,7 @@ export const EnglishPolisherPage = () => {
 
               <div className="p-3.5 rounded-lg bg-emerald-500/[0.05] border border-emerald-500/30 space-y-1.5">
                 <span className="text-[11px] font-mono uppercase text-emerald-400 font-semibold">
-                  ✓ Easy & Correct English (सोपे बरोबर वाक्य)
+                  ✓ Easy & Correct English
                 </span>
                 <p className="text-sm sm:text-base text-white font-medium leading-relaxed">
                   {result.easyEnglish}
@@ -519,15 +519,15 @@ export const EnglishPolisherPage = () => {
               </div>
             )}
 
-            {/* Marathi Mistake Breakdown */}
+            {/* Mistake Breakdown */}
             <div className="p-4 rounded-lg bg-amber-500/[0.04] border border-amber-500/20 space-y-2.5">
               <div className="text-xs font-mono uppercase text-amber-400 font-semibold">
-                💡 नेमकं काय सुधारलं? (मराठी स्पष्टीकरण)
+                💡 What Was Improved (Simple Explanation)
               </div>
 
-              {result.marathiMeaning && (
+              {(result.meaning || result.marathiMeaning) && (
                 <p className="text-xs sm:text-sm text-amber-100/90">
-                  <strong>अर्थ:</strong> {result.marathiMeaning}
+                  <strong>Key Takeaway:</strong> {result.meaning || result.marathiMeaning}
                 </p>
               )}
 
@@ -549,7 +549,7 @@ export const EnglishPolisherPage = () => {
                           {fix.to && <span className="text-emerald-300">{fix.to}</span>}
                         </div>
                       )}
-                      <p className="text-zinc-300">{fix.reasonMarathi}</p>
+                      <p className="text-zinc-300">{fix.reason || fix.reasonMarathi}</p>
                     </div>
                   ))}
                 </div>
@@ -561,7 +561,7 @@ export const EnglishPolisherPage = () => {
               <div className="space-y-1 flex-1">
                 <div className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
                   <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>आता बरोबर झालेले वाक्य स्वतः मोठ्याने बोलून पहा</span>
+                  <span>Now speak the improved sentence aloud for practice</span>
                 </div>
                 {repeatTranscript && (
                   <p className="text-xs text-emerald-300 font-mono">

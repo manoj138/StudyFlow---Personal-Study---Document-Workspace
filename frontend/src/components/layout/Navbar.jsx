@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
@@ -10,6 +10,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  ChevronDown,
   Mic,
   BookOpen,
   LayoutDashboard,
@@ -22,6 +23,64 @@ import {
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
+const STUDY_MENU_ITEMS = [
+  {
+    to: "/library",
+    label: "Library",
+    desc: "PDFs, notes & annotations",
+    icon: BookOpen,
+    iconClass: "text-emerald-400",
+    matchPrefix: "/document"
+  },
+  {
+    to: "/challenge",
+    label: "Roadmap",
+    desc: "Daily study challenges & plans",
+    icon: CalendarCheck,
+    iconClass: "text-amber-400",
+    matchPrefix: "/challenge"
+  },
+  {
+    to: "/revision",
+    label: "Revision",
+    desc: "Spaced flashcards & quick review",
+    icon: RotateCcw,
+    iconClass: "text-sky-400"
+  }
+];
+
+const INTERVIEW_MENU_ITEMS = [
+  {
+    to: "/interview",
+    label: "Interview Hub",
+    desc: "Technical Q&A & mock rounds",
+    icon: Mic,
+    iconClass: "text-indigo-400",
+    matchPrefix: "/interview"
+  },
+  {
+    to: "/self-intro",
+    label: "Self-Intro Studio",
+    desc: "Resume intro & project scripts",
+    icon: FileText,
+    iconClass: "text-emerald-400"
+  },
+  {
+    to: "/english-polisher",
+    label: "English Coach",
+    desc: "Fluency polisher & 50 topics",
+    icon: Sparkles,
+    iconClass: "text-cyan-400"
+  },
+  {
+    to: "/calm-interview",
+    label: "Calm Coach",
+    desc: "Anti-panic & rescue phrases",
+    icon: Shield,
+    iconClass: "text-rose-400"
+  }
+];
+
 export const Navbar = () => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -29,6 +88,35 @@ export const Navbar = () => {
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null); // null | "study" | "interview"
+  const navRef = useRef(null);
+
+  // Close dropdowns on route change
+  useEffect(() => {
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Close dropdowns on outside click or Escape key
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -38,8 +126,71 @@ export const Navbar = () => {
 
   const isActive = (path) => location.pathname === path;
 
+  const isItemActive = (item) =>
+    isActive(item.to) || (item.matchPrefix && location.pathname.startsWith(item.matchPrefix));
+
+  const isGroupActive = (items) => items.some(isItemActive);
+
+  const renderDropdownGroup = (groupKey, label, GroupIcon, groupIconClass, items) => {
+    const isOpen = openMenu === groupKey;
+    const active = isGroupActive(items);
+
+    return (
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpenMenu(isOpen ? null : groupKey)}
+          aria-expanded={isOpen}
+          className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap cursor-pointer ${
+            active || isOpen
+              ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
+              : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
+          }`}
+        >
+          <GroupIcon size={13} className={groupIconClass} />
+          <span>{label}</span>
+          <ChevronDown
+            size={12}
+            className={`text-zinc-400 transition-transform duration-150 ${isOpen ? "rotate-180 text-zinc-200" : ""}`}
+          />
+        </button>
+
+        {isOpen && (
+          <div className="absolute left-0 top-full mt-2 w-64 rounded-lg bg-[#12151C] border border-white/[0.12] shadow-2xl p-1.5 z-50 space-y-0.5">
+            {items.map((item) => {
+              const Icon = item.icon;
+              const itemActive = isItemActive(item);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setOpenMenu(null)}
+                  className={`flex items-start gap-2.5 p-2 rounded-md transition-colors ${
+                    itemActive
+                      ? "bg-[#1C202C] text-white border border-white/[0.1]"
+                      : "text-zinc-300 hover:bg-white/[0.05] hover:text-white border border-transparent"
+                  }`}
+                >
+                  <div className="mt-0.5 p-1.5 rounded bg-[#08090C] border border-white/[0.08] shrink-0">
+                    <Icon size={13} className={item.iconClass} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium leading-tight">{item.label}</div>
+                    <div className="text-[11px] text-zinc-500 leading-tight mt-0.5 truncate">
+                      {item.desc}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <header className="sticky top-0 z-30 w-full bg-[#0E1015]/90 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between text-zinc-100 font-sans shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+    <header className="sticky top-0 z-30 w-full bg-[#0E1015]/90 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 text-zinc-100 font-sans shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       {/* Brand Logo & Tag */}
       <Link
         to={user ? "/dashboard" : "/"}
@@ -52,132 +203,63 @@ export const Navbar = () => {
           className="w-7 h-7 object-contain"
         />
         <div className="flex items-center gap-1.5">
-          <span className="font-bold text-sm sm:text-base tracking-tight text-zinc-100">
+          <span className="font-bold text-sm sm:text-base tracking-tight text-zinc-100 whitespace-nowrap">
             Study<span className="text-zinc-400">Flow</span>
           </span>
-          <Badge variant="neutral" size="sm">Workspace</Badge>
+          <span className="hidden xl:inline-flex">
+            <Badge variant="neutral" size="sm">Workspace</Badge>
+          </span>
         </div>
       </Link>
 
-      {/* Desktop Navigation Links */}
+      {/* Clean 4-Item Desktop Navigation */}
       {user && (
-        <nav className="hidden md:flex items-center gap-1 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium overflow-x-auto no-scrollbar max-w-full">
+        <nav
+          ref={navRef}
+          className="hidden md:flex items-center gap-1.5 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium"
+        >
           <Link
             to="/dashboard"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
+            className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
               isActive("/dashboard")
                 ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
             }`}
           >
             <LayoutDashboard size={13} />
             <span>Dashboard</span>
           </Link>
 
-          <Link
-            to="/interview"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
-              isActive("/interview") || location.pathname.startsWith("/interview")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <Mic size={13} className="text-indigo-400" />
-            <span>Interview Hub</span>
-          </Link>
+          {renderDropdownGroup("study", "Study", BookOpen, "text-amber-400", STUDY_MENU_ITEMS)}
 
-          <Link
-            to="/challenge"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
-              isActive("/challenge") || location.pathname.startsWith("/challenge")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <CalendarCheck size={13} className="text-amber-400" />
-            <span>Roadmap</span>
-          </Link>
-
-          <Link
-            to="/self-intro"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
-              isActive("/self-intro")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <FileText size={13} className="text-emerald-400" />
-            <span>Self-Intro</span>
-          </Link>
-
-          <Link
-            to="/english-polisher"
-            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
-              isActive("/english-polisher")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <Sparkles size={13} className="text-cyan-400" />
-            <span>English Coach</span>
-          </Link>
-
-          <Link
-            to="/calm-interview"
-            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
-              isActive("/calm-interview")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <Shield size={13} className="text-rose-400" />
-            <span>Calm Coach</span>
-          </Link>
+          {renderDropdownGroup(
+            "interview",
+            "Interview Prep",
+            Mic,
+            "text-indigo-400",
+            INTERVIEW_MENU_ITEMS
+          )}
 
           <Link
             to="/apply-kit"
-            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
               isActive("/apply-kit")
                 ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
             }`}
           >
             <Briefcase size={13} className="text-sky-400" />
             <span>Apply Kit</span>
           </Link>
-
-          <Link
-            to="/library"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
-              isActive("/library") || location.pathname.startsWith("/document")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <BookOpen size={13} />
-            <span>Library</span>
-          </Link>
-
-          <Link
-            to="/revision"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
-              isActive("/revision")
-                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-            }`}
-          >
-            <RotateCcw size={13} />
-            <span>Revision</span>
-          </Link>
         </nav>
       )}
 
       {/* Desktop Right Controls */}
-      <div className="hidden md:flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="hidden md:flex items-center gap-2 shrink-0">
         {user && (
           <button
             onClick={() => navigate("/library")}
-            className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer"
+            className="hidden lg:flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
             title="Quick Search"
           >
             <Search size={13} />
@@ -197,10 +279,10 @@ export const Navbar = () => {
         {user ? (
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 text-xs font-mono text-zinc-300 bg-[#08090C] border border-white/[0.08] px-2.5 py-1 rounded-md">
-              <div className="w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center text-[10px] font-bold">
+              <div className="w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center text-[10px] font-bold shrink-0">
                 {user.name ? user.name.charAt(0).toUpperCase() : "U"}
               </div>
-              <span className="truncate max-w-[120px]">{user.name}</span>
+              <span className="truncate max-w-[110px]">{user.name}</span>
             </div>
 
             <Button
@@ -249,7 +331,7 @@ export const Navbar = () => {
 
       {/* Mobile Menu Overlay */}
       {mobileMenuOpen && user && (
-        <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50">
+        <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 max-h-[82vh] overflow-y-auto">
           <div className="flex items-center gap-2.5 p-3 rounded-md bg-[#08090C] border border-white/[0.08]">
             <div className="w-8 h-8 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center font-bold text-xs">
               {user.name ? user.name.charAt(0).toUpperCase() : "U"}
@@ -270,89 +352,62 @@ export const Navbar = () => {
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
               }`}
             >
-              <span>Dashboard</span>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/interview"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/interview")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
               <div className="flex items-center gap-2">
-                <Mic size={13} className="text-indigo-400" />
-                <span>Interview Hub</span>
+                <LayoutDashboard size={13} />
+                <span>Dashboard</span>
               </div>
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>
 
-            <Link
-              to="/challenge"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/challenge")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <CalendarCheck size={13} className="text-amber-400" />
-                <span>Study Roadmaps</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
+            <div className="pt-2 pb-1 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+              Study & Revision
+            </div>
+            {STUDY_MENU_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                    isItemActive(item)
+                      ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon size={13} className={item.iconClass} />
+                    <span>{item.label}</span>
+                  </div>
+                  <ChevronRight size={13} className="text-zinc-500" />
+                </Link>
+              );
+            })}
 
-            <Link
-              to="/self-intro"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/self-intro")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <FileText size={13} className="text-emerald-400" />
-                <span>Resume Self-Intro</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/english-polisher"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/english-polisher")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles size={13} className="text-cyan-400" />
-                <span>Daily English Coach</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/calm-interview"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/calm-interview")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Shield size={13} className="text-rose-400" />
-                <span>Calm Interview Coach</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
+            <div className="pt-2 pb-1 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+              Interview & Career
+            </div>
+            {INTERVIEW_MENU_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                    isItemActive(item)
+                      ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon size={13} className={item.iconClass} />
+                    <span>{item.label}</span>
+                  </div>
+                  <ChevronRight size={13} className="text-zinc-500" />
+                </Link>
+              );
+            })}
 
             <Link
               to="/apply-kit"
@@ -367,32 +422,6 @@ export const Navbar = () => {
                 <Briefcase size={13} className="text-sky-400" />
                 <span>Job Apply Kit & HR Calls</span>
               </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/library"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/library")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <span>Document Library</span>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/revision"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/revision")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <span>Revision Center</span>
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>
           </div>

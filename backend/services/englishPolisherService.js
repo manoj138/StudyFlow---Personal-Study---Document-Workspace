@@ -23,10 +23,10 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
   let text = String(originalText || "").trim().replace(/\s+/g, " ");
   const mistakesFixed = [];
 
-  const applyFix = (regex, replacement, fromLabel, toLabel, reasonMarathi) => {
+  const applyFix = (regex, replacement, fromLabel, toLabel, reason) => {
     if (regex.test(text)) {
       text = text.replace(regex, replacement);
-      mistakesFixed.push({ from: fromLabel, to: toLabel, reasonMarathi });
+      mistakesFixed.push({ from: fromLabel, to: toLabel, reason });
     }
   };
 
@@ -36,7 +36,7 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     "I",
     "i",
     "I",
-    "इंग्रजीत 'I' (मी) नेहमी कॅपिटल अक्षरात लिहितात."
+    "In English, the word 'I' is always written with a capital letter."
   );
 
   // Common spoken tense / verb / connector improvements
@@ -45,7 +45,7 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     "I agree",
     "I am agree",
     "I agree",
-    "'agree' हे क्रियापद आहे, त्यामुळे 'I am agree' ऐवजी थेट 'I agree' वापरावे."
+    "'agree' is already an action verb, so say 'I agree' instead of 'I am agree'."
   );
   applyFix(
     /\byesterday I (\w+)\b/gi,
@@ -68,105 +68,105 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     },
     "Yesterday I + present verb",
     "Yesterday, I + past tense verb",
-    "भूतकाळाबद्दल ('Yesterday') बोलताना क्रियापदाचे भूतकाळी रूप (उदा. fixed, worked, built) वापरावे."
+    "When talking about the past ('Yesterday'), use the past-tense verb form (e.g., fixed, worked, built)."
   );
   applyFix(
     /\bnode js\b/gi,
     "Node.js",
     "node js",
     "Node.js",
-    "टेक्नॉलॉजीचे अचूक नाव 'Node.js' असे लिहावे."
+    "Use the standard spelling 'Node.js' when naming the runtime."
   );
   applyFix(
     /\bdont\b/gi,
     "don't",
     "dont",
     "don't",
-    "नकारार्थी वाक्यात 'don't' असा योग्य apostrophe वापरावा."
+    "Include the apostrophe in 'don't' for clean written English."
   );
   applyFix(
     /\bfor handle\b/gi,
     "to handle",
     "for handle",
     "to handle",
-    "उद्देश सांगताना 'for + verb' ऐवजी 'to + verb' (उदा. to handle) वापरतात."
+    "To state purpose, use 'to + base verb' ('to handle') instead of 'for + verb'."
   );
   applyFix(
     /\buser login then\b/gi,
     "When a user logs in,",
     "User login then",
     "When a user logs in,",
-    "दोन घटना जोडताना नुसते 'then' वापरण्याऐवजी 'When a user logs in,' असे जोडल्यास वाक्य नैसर्गिक वाटते."
+    "Connecting actions with 'When a user logs in,' sounds much more natural than 'then'."
   );
   applyFix(
     /\btoday I work on\b/gi,
     "Today, I am working on",
     "Today I work on",
     "Today, I am working on",
-    "आजच्या चालू कामाबद्दल सांगताना 'I am working on...' वापरतात."
+    "Use 'I am working on...' to describe work currently in progress."
   );
   applyFix(
     /\bi build\b/gi,
     "I built",
     "I build",
     "I built",
-    "तुम्ही बनवलेल्या प्रोजेक्टबद्दल सांगताना 'I built...' (भूतकाळ) वापरावे."
+    "Use the past tense 'I built...' when describing a project you already created."
   );
   applyFix(
     /\bi complete\b/gi,
     "I completed",
     "I complete",
     "I completed",
-    "शिक्षण पूर्ण झाल्याचे सांगताना 'I completed' (भूतकाळ) वापरावे."
+    "Use the past tense 'I completed' for finished degrees or tasks."
   );
   applyFix(
     /\bdiscuss about\b/gi,
     "discuss",
     "discuss about",
     "discuss",
-    "'discuss' नंतर 'about' लावत नाहीत — थेट 'discuss this topic' असे बोलतात."
+    "Do not add 'about' after 'discuss' — say 'discuss this topic' directly."
   );
   applyFix(
     /\brevert back\b/gi,
     "reply",
     "revert back",
     "reply",
-    "'revert back' ऐवजी सोपे व अचूक 'reply' किंवा 'get back to you' वापरावे."
+    "Use simple, natural words like 'reply' or 'get back to you' instead of 'revert back'."
   );
   applyFix(
     /\bmore better\b/gi,
     "much better",
     "more better",
     "much better",
-    "'better' आधी 'more' लावत नाहीत; 'much better' बरोबर आहे."
+    "Never put 'more' before 'better'; say 'much better' instead."
   );
   applyFix(
     /\bdidn'?t went\b/gi,
     "didn't go",
     "didn't went",
     "didn't go",
-    "'did / didn't' सोबत नेहमी क्रियापदाचे पहिले रूप ('go') वापरतात."
+    "After 'did' or 'didn't', always use the base verb form ('go', not 'went')."
   );
   applyFix(
     /\bi am having\b/gi,
     "I have",
     "I am having",
     "I have",
-    "अनुभव किंवा कौशल्य सांगताना 'I am having' ऐवजी 'I have' वापरणे जास्त योग्य आहे."
+    "Use 'I have' instead of 'I am having' when talking about skills or experience."
   );
   applyFix(
     /\bi am improve\b/gi,
     "I am improving",
     "I am improve",
     "I am improving",
-    "'am' नंतर चालू क्रिया सांगताना क्रियापदाला '-ing' ('improving') लावतात."
+    "After 'I am', add '-ing' to show an ongoing action ('I am improving')."
   );
   applyFix(
     /\bvery much good\b/gi,
     "very good",
     "very much good",
     "very good",
-    "'very much good' ऐवजी फक्त 'very good' किंवा 'really good' वापरावे."
+    "Keep it natural by saying 'very good' or 'really good' instead of 'very much good'."
   );
 
   // Capitalize first character & ensure ending punctuation
@@ -181,7 +181,7 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     mistakesFixed.push({
       from: "Raw spoken phrasing",
       to: "Clean punctuation & capitalization",
-      reasonMarathi: "तुमचे वाक्य आधीपासूनच सोपे आणि स्पष्ट आहे; फक्त कॅपिटलायझेशन व विरामचिन्हे व्यवस्थित केली आहेत."
+      reason: "Your sentence is already clear and easy to follow; only capitalization and punctuation were tidied up."
     });
   }
 
@@ -196,12 +196,12 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     easyEnglish: text,
     proEnglish: proEnglish !== text ? proEnglish : text,
     mistakesFixed,
-    marathiMeaning: "हे वाक्य सोप्या, नैसर्गिक आणि इंटरव्ह्यूमध्ये आत्मविश्वासाने बोलता येईल अशा इंग्लिशमध्ये सुधारले आहे."
+    meaning: "Polished into clear, natural spoken English you can say confidently in interviews."
   };
 };
 
 /**
- * Polish broken/informal English sentences into Easy & Correct Spoken English with Marathi explanations
+ * Polish broken/informal English sentences into Easy & Correct Spoken English with simple English explanations
  */
 export const polishEnglishSentence = async ({ originalText, topic = "General Speaking" }) => {
   const cleanOriginal = String(originalText || "").trim();
@@ -210,15 +210,15 @@ export const polishEnglishSentence = async ({ originalText, topic = "General Spe
   }
 
   const prompt = `
-You are a kind, practical Spoken English & Technical Interview Coach for Marathi/Indian software developers.
+You are a kind, practical Spoken English & Technical Interview Coach for software developers.
 A developer wrote or spoke the sentence below on the topic: "${topic}".
 Your job is to fix grammar, tense, articles (a/an/the), prepositions, and sentence flow while keeping the meaning 100% the same.
 
 CRITICAL RULES:
 1. "easyEnglish" MUST use VERY SIMPLE, EASY, EVERYDAY ENGLISH words (never use heavy/fancy words like "leverage", "utilize", "facilitate", "subsequently"). It should sound natural when spoken aloud in an interview or team call.
 2. "proEnglish" can be a slightly sharper, confident corporate version (still clear and easy to say).
-3. "mistakesFixed" must list 1 to 4 exact changes made, with short, super-clear explanations in MARATHI ("reasonMarathi") so the user understands why it changed and learns!
-4. "marathiMeaning" must be a 1-sentence Marathi meaning of the final corrected sentence.
+3. "mistakesFixed" must list 1 to 4 exact changes made, with short, beginner-friendly explanations in SIMPLE ENGLISH ("reason") — zero non-English words.
+4. "meaning" must be a 1-sentence simple English takeaway explaining why the corrected sentence works well.
 
 RETURN ONLY VALID JSON (no markdown code fences, no prose outside JSON):
 {
@@ -228,10 +228,10 @@ RETURN ONLY VALID JSON (no markdown code fences, no prose outside JSON):
     {
       "from": "wrong or awkward phrase from input",
       "to": "corrected easy phrase",
-      "reasonMarathi": "मराठीत साधे स्पष्टीकरण (उदा. भूतकाळ, a/the आर्टिकल, किंवा शब्दक्रम)"
+      "reason": "Short explanation in simple English (e.g., Use past tense 'built' for finished work)"
     }
   ],
-  "marathiMeaning": "सुधारलेल्या इंग्लिश वाक्याचा सोपा मराठी अर्थ."
+  "meaning": "One clear sentence summarizing the takeaway in simple English."
 }
 
 USER INPUT:
@@ -240,13 +240,21 @@ ${cleanOriginal.slice(0, 3000)}
 
   const aiResult = await generateJsonWithGemini(prompt);
   if (aiResult && aiResult.easyEnglish) {
+    const normalizedFixes = Array.isArray(aiResult.mistakesFixed)
+      ? aiResult.mistakesFixed.slice(0, 5).map((f) => ({
+          from: String(f.from || "").trim(),
+          to: String(f.to || "").trim(),
+          reason: String(f.reason || f.reasonMarathi || "").trim()
+        }))
+      : [];
+
     return {
       topic,
       originalText: cleanOriginal,
       easyEnglish: String(aiResult.easyEnglish).trim(),
       proEnglish: String(aiResult.proEnglish || aiResult.easyEnglish).trim(),
-      mistakesFixed: Array.isArray(aiResult.mistakesFixed) ? aiResult.mistakesFixed.slice(0, 5) : [],
-      marathiMeaning: String(aiResult.marathiMeaning || "").trim()
+      mistakesFixed: normalizedFixes,
+      meaning: String(aiResult.meaning || aiResult.marathiMeaning || "").trim()
     };
   }
 

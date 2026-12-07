@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Briefcase,
   Copy,
@@ -78,6 +79,7 @@ const VAULT_FIELDS = [
 ];
 
 export const ApplyKitPage = () => {
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("vault");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -124,6 +126,24 @@ export const ApplyKitPage = () => {
       setPracticeSpokenText(live);
     }
   }, [transcript, interimTranscript]);
+
+  useEffect(() => {
+    const paramTab = searchParams.get("tab");
+    const paramCompany = searchParams.get("company");
+    const paramRole = searchParams.get("role");
+    const paramJd = searchParams.get("jd");
+    const paramType = searchParams.get("type");
+
+    if (paramTab && ["vault", "writer", "incoming", "outgoing"].includes(paramTab)) {
+      setActiveTab(paramTab);
+    }
+    if (paramCompany) setCompanyName(paramCompany);
+    if (paramRole) setRoleTitle(paramRole);
+    if (paramJd) setJobDescription(paramJd);
+    if (paramType && ["form_answer", "cover_letter", "hr_email"].includes(paramType)) {
+      setGenType(paramType);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     loadApplyKit();

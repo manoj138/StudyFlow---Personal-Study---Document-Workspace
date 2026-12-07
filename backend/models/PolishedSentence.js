@@ -4,7 +4,8 @@ const mistakeFixSchema = new mongoose.Schema(
   {
     from: { type: String, default: "", trim: true },
     to: { type: String, default: "", trim: true },
-    reasonMarathi: { type: String, required: true, trim: true }
+    reason: { type: String, default: "", trim: true },
+    reasonMarathi: { type: String, default: "", trim: true }
   },
   { _id: false }
 );
@@ -38,6 +39,11 @@ const polishedSentenceSchema = new mongoose.Schema(
       trim: true
     },
     mistakesFixed: [mistakeFixSchema],
+    meaning: {
+      type: String,
+      default: "",
+      trim: true
+    },
     marathiMeaning: {
       type: String,
       default: "",
