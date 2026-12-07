@@ -23,7 +23,7 @@ const KNOWN_TECH_SKILLS = [
 /**
  * Shared helper to call Gemini models and parse JSON safely
  */
-const generateJsonWithGemini = async (prompt) => {
+export const generateJsonWithGemini = async (prompt) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 

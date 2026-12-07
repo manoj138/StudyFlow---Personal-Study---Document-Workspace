@@ -15,6 +15,7 @@ import { InterviewRoomPage } from "./pages/InterviewRoomPage";
 import { ChallengeHubPage } from "./pages/ChallengeHubPage";
 import { ChallengeViewPage } from "./pages/ChallengeViewPage";
 import { SelfIntroPage } from "./pages/SelfIntroPage";
+import { EnglishPolisherPage } from "./pages/EnglishPolisherPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -117,6 +118,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <SelfIntroPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/english-polisher"
+                  element={
+                    <ProtectedRoute>
+                      <EnglishPolisherPage />
                     </ProtectedRoute>
                   }
                 />

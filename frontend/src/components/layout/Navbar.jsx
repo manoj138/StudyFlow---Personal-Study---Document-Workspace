@@ -15,7 +15,8 @@ import {
   LayoutDashboard,
   RotateCcw,
   CalendarCheck,
-  FileText
+  FileText,
+  Sparkles
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -105,6 +106,18 @@ export const Navbar = () => {
           >
             <FileText size={13} className="text-emerald-400" />
             <span>Self-Intro</span>
+          </Link>
+
+          <Link
+            to="/english-polisher"
+            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
+              isActive("/english-polisher")
+                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+            }`}
+          >
+            <Sparkles size={13} className="text-cyan-400" />
+            <span>English Coach</span>
           </Link>
 
           <Link
@@ -279,6 +292,22 @@ export const Navbar = () => {
               <div className="flex items-center gap-2">
                 <FileText size={13} className="text-emerald-400" />
                 <span>Resume Self-Intro</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
+
+            <Link
+              to="/english-polisher"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                isActive("/english-polisher")
+                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles size={13} className="text-cyan-400" />
+                <span>Daily English Coach</span>
               </div>
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>
