@@ -16,7 +16,8 @@ import {
   RotateCcw,
   CalendarCheck,
   FileText,
-  Sparkles
+  Sparkles,
+  Shield
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -59,7 +60,7 @@ export const Navbar = () => {
 
       {/* Desktop Navigation Links */}
       {user && (
-        <nav className="hidden md:flex items-center gap-1 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium">
+        <nav className="hidden md:flex items-center gap-1 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium overflow-x-auto no-scrollbar max-w-full">
           <Link
             to="/dashboard"
             className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
@@ -110,7 +111,7 @@ export const Navbar = () => {
 
           <Link
             to="/english-polisher"
-            className={`px-3 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none ${
+            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
               isActive("/english-polisher")
                 ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
                 : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
@@ -118,6 +119,18 @@ export const Navbar = () => {
           >
             <Sparkles size={13} className="text-cyan-400" />
             <span>English Coach</span>
+          </Link>
+
+          <Link
+            to="/calm-interview"
+            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
+              isActive("/calm-interview")
+                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+            }`}
+          >
+            <Shield size={13} className="text-rose-400" />
+            <span>Calm Coach</span>
           </Link>
 
           <Link
@@ -308,6 +321,22 @@ export const Navbar = () => {
               <div className="flex items-center gap-2">
                 <Sparkles size={13} className="text-cyan-400" />
                 <span>Daily English Coach</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
+
+            <Link
+              to="/calm-interview"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                isActive("/calm-interview")
+                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Shield size={13} className="text-rose-400" />
+                <span>Calm Interview Coach</span>
               </div>
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>

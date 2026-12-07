@@ -14,6 +14,7 @@ import interviewRoutes from "./routes/interviewRoutes.js";
 import challengeRoutes from "./routes/challengeRoutes.js";
 import resumeIntroRoutes from "./routes/resumeIntroRoutes.js";
 import englishPolisherRoutes from "./routes/englishPolisherRoutes.js";
+import calmCoachRoutes from "./routes/calmCoachRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -74,6 +75,7 @@ app.use("/api/interviews", interviewRoutes);
 app.use("/api/challenges", challengeRoutes);
 app.use("/api/resume-intro", resumeIntroRoutes);
 app.use("/api/english-polisher", englishPolisherRoutes);
+app.use("/api/calm-coach", calmCoachRoutes);
 
 // Serve frontend static build files from backend/dist
 const distPath = path.join(__dirname, "dist");

@@ -15,7 +15,8 @@ import {
   Search,
   X,
   Brain,
-  HelpCircle
+  HelpCircle,
+  Shield
 } from "lucide-react";
 import API from "../services/api";
 import {
@@ -199,7 +200,15 @@ export const InterviewHubPage = () => {
         title="Technical Interview Hub"
         description="Self-study technical interview sets with keyboard-first active recall, standard benchmark answers, and optional voice scoring."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Shield}
+              onClick={() => navigate("/calm-interview")}
+            >
+              Calm Coach
+            </Button>
             <Button
               variant="secondary"
               size="sm"

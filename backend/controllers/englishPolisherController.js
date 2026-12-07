@@ -1,5 +1,6 @@
 import { PolishedSentence } from "../models/PolishedSentence.js";
 import {
+  DAILY_SPEAKING_TOPICS,
   getDailySpeakingTopic,
   polishEnglishSentence
 } from "../services/englishPolisherService.js";
@@ -51,6 +52,7 @@ export const getDailyContext = async (req, res, next) => {
     res.json({
       success: true,
       dailyTopic,
+      topics: DAILY_SPEAKING_TOPICS,
       streakDays,
       savedCount: history.length,
       history

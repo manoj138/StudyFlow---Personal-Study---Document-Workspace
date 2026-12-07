@@ -39,6 +39,8 @@ import {
 export const EnglishPolisherPage = () => {
   const [topicOffset, setTopicOffset] = useState(0);
   const [dailyTopic, setDailyTopic] = useState(null);
+  const [allTopics, setAllTopics] = useState([]);
+  const [selectedTopicCategory, setSelectedTopicCategory] = useState("all");
   const [streakDays, setStreakDays] = useState(0);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,18 +65,22 @@ export const EnglishPolisherPage = () => {
 
   const {
     isListening,
+    transcript,
+    interimTranscript,
     startListening,
     stopListening,
     resetTranscript
-  } = useSpeechRecognition({
-    onResultChange: (text) => {
-      if (activeMicTarget === "repeat") {
-        setRepeatTranscript(text);
-      } else {
-        setInputText(text);
-      }
+  } = useSpeechRecognition({ lang: "en-US" });
+
+  useEffect(() => {
+    const live = `${transcript} ${interimTranscript}`.trim();
+    if (!live) return;
+    if (activeMicTarget === "repeat") {
+      setRepeatTranscript(live);
+    } else {
+      setInputText(live);
     }
-  });
+  }, [transcript, interimTranscript, activeMicTarget]);
 
   useEffect(() => {
     loadContext(topicOffset);
@@ -89,6 +95,7 @@ export const EnglishPolisherPage = () => {
       const res = await getDailyPolisherContext(offsetVal);
       if (res?.success) {
         setDailyTopic(res.dailyTopic || null);
+        setAllTopics(res.topics || []);
         setStreakDays(res.streakDays || 0);
         setHistory(res.history || []);
       }
@@ -253,28 +260,54 @@ export const EnglishPolisherPage = () => {
         </div>
       )}
 
-      {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => setMode("daily")}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-            mode === "daily"
-              ? "bg-indigo-600 border-indigo-500 text-white"
-              : "bg-[#0E1015] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          Today's Daily Topic
-        </button>
-        <button
-          onClick={() => setMode("free")}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-            mode === "free"
-              ? "bg-indigo-600 border-indigo-500 text-white"
-              : "bg-[#0E1015] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          Free Speak / Any Sentence
-        </button>
+      {/* Mode Switcher & Topic Category Filter */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setMode("daily")}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+              mode === "daily"
+                ? "bg-indigo-600 border-indigo-500 text-white"
+                : "bg-[#0E1015] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Topic Practice ({allTopics.length || 50})
+          </button>
+          <button
+            onClick={() => setMode("free")}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+              mode === "free"
+                ? "bg-indigo-600 border-indigo-500 text-white"
+                : "bg-[#0E1015] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Free Speak / Any Sentence
+          </button>
+        </div>
+
+        {mode === "daily" && allTopics.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {["all", ...new Set(allTopics.map((t) => t.category))].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => {
+                  setSelectedTopicCategory(cat);
+                  if (cat !== "all") {
+                    const firstInCat = allTopics.find((t) => t.category === cat);
+                    if (firstInCat) setDailyTopic({ ...firstInCat, totalTopics: allTopics.length });
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono whitespace-nowrap border transition-colors ${
+                  selectedTopicCategory === cat
+                    ? "bg-zinc-100 text-zinc-950 font-semibold border-zinc-100"
+                    : "bg-[#0E1015] text-zinc-400 border-white/[0.08] hover:text-zinc-200"
+                }`}
+              >
+                {cat === "all" ? `All (${allTopics.length})` : cat}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Topic Prompt + Input Card */}
@@ -330,7 +363,20 @@ export const EnglishPolisherPage = () => {
                 variant="outline"
                 size="sm"
                 icon={RefreshCw}
-                onClick={() => setTopicOffset((prev) => prev + 1)}
+                onClick={() => {
+                  if (selectedTopicCategory !== "all" && allTopics.length > 0) {
+                    const catTopics = allTopics.filter((t) => t.category === selectedTopicCategory);
+                    const curIdx = catTopics.findIndex((t) => t.id === dailyTopic?.id);
+                    const nextItem = catTopics[(curIdx + 1) % catTopics.length];
+                    if (nextItem) {
+                      setDailyTopic({ ...nextItem, totalTopics: allTopics.length });
+                      setInputText("");
+                      setResult(null);
+                      return;
+                    }
+                  }
+                  setTopicOffset((prev) => prev + 1);
+                }}
               >
                 Next Topic
               </Button>

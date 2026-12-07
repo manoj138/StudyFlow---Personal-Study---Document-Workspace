@@ -1,112 +1,7 @@
 import { generateJsonWithGemini } from "./resumeIntroService.js";
+import { DAILY_SPEAKING_TOPICS } from "../data/englishSpeakingTopics.js";
 
-export const DAILY_SPEAKING_TOPICS = [
-  {
-    id: 1,
-    category: "Authentication",
-    topic: "How does JWT authentication work?",
-    marathiHint: "युझर लॉगिन करतो -> सर्व्हर JWT टोकन देतो -> प्रत्येक प्रोटेक्टेड रिक्वेस्टसोबत टोकन तपासले जाते.",
-    starterExample: "User login then server create token and verify it every time"
-  },
-  {
-    id: 2,
-    category: "React.js",
-    topic: "Explain useEffect hook in simple words.",
-    marathiHint: "कंपोनंट रेंडर झाल्यावर API कॉल, टायमर किंवा इव्हेंट्स चालवण्यासाठी वापरतात; dependency array बद्दल सांगा.",
-    starterExample: "useEffect run after render and call API one time using empty array"
-  },
-  {
-    id: 3,
-    category: "Debugging",
-    topic: "Tell me about a bug you fixed recently.",
-    marathiHint: "कोणता बग आला होता, तुम्ही Logs/Network मध्ये काय तपासले, आणि तो कसा सोडवला ते सांगा.",
-    starterExample: "Yesterday login API fail so I check backend log and fix missing await"
-  },
-  {
-    id: 4,
-    category: "Node.js",
-    topic: "Why is Node.js fast for I/O tasks?",
-    marathiHint: "Event Loop आणि Non-blocking I/O मुळे Node.js एका वेळी अनेक रिक्वेस्ट थांबून न राहता हाताळतो.",
-    starterExample: "Node js not wait for database work it use event loop for handle many request"
-  },
-  {
-    id: 5,
-    category: "Express.js",
-    topic: "What is middleware in Express.js?",
-    marathiHint: "रिक्वेस्ट आणि रिस्पॉन्सच्या मध्ये चालणारे फंक्शन (उदा. auth check, logging) जे next() वापरते.",
-    starterExample: "Middleware run between request and response and check user token before controller"
-  },
-  {
-    id: 6,
-    category: "MongoDB",
-    topic: "When do you use indexing in MongoDB?",
-    marathiHint: "डेटा शोधण्याचा वेग वाढवण्यासाठी Index वापरतात, पण जास्त Index असल्यास write/insert हळू होऊ शकतो.",
-    starterExample: "Index help MongoDB find data fast without scan full collection"
-  },
-  {
-    id: 7,
-    category: "Daily Standup",
-    topic: "Give a quick daily standup update to your team.",
-    marathiHint: "काल काय केले, आज काय करणार आहात आणि काही अडचण (blocker) आहे का ते ३ वाक्यांत सांगा.",
-    starterExample: "Yesterday I finish user profile API today I work on frontend page no blocker"
-  },
-  {
-    id: 8,
-    category: "React.js",
-    topic: "Difference between state and props in React?",
-    marathiHint: "Props पालकांकडून (parent) येतात व बदलत नाहीत; State कंपोनंटच्या आत असते व बदलू शकते.",
-    starterExample: "Props come from parent and cannot change but state live inside component and update UI"
-  },
-  {
-    id: 9,
-    category: "Architecture",
-    topic: "How do React and Express communicate in MERN?",
-    marathiHint: "React मधून Fetch किंवा Axios ने HTTP रिक्वेस्ट जाते, Express ती प्रोसेस करून MongoDB मधून डेटा आणतो व JSON पाठवतो.",
-    starterExample: "React send API request by Axios then Express talk to MongoDB and return JSON"
-  },
-  {
-    id: 10,
-    category: "HR Round",
-    topic: "Why should we hire you?",
-    marathiHint: "तुमचा प्रॅक्टिकल अनुभव, लवकर शिकण्याची वृत्ती आणि टीमला तुम्ही कशी मदत कराल ते सांगा.",
-    starterExample: "I have experience in MERN project and I learn fast and work hard for team"
-  },
-  {
-    id: 11,
-    category: "Security",
-    topic: "How do you store passwords safely in backend?",
-    marathiHint: "पासवर्ड सरळ सेव्ह करत नाही; bcrypt ने hash करतो आणि लॉगिनवेळी compare करतो.",
-    starterExample: "We never save plain password we hash password using bcrypt before store in database"
-  },
-  {
-    id: 12,
-    category: "JavaScript",
-    topic: "What is async/await in JavaScript?",
-    marathiHint: "Promises सोप्या पद्धतीने वापरण्यासाठी आणि कोड वाचायला सोपा ठेवण्यासाठी async/await वापरतात.",
-    starterExample: "Async await help us write promise code clean and easy to read with try catch"
-  },
-  {
-    id: 13,
-    category: "HR Round",
-    topic: "What do you do when you get stuck on a coding problem?",
-    marathiHint: "प्रथम error नीट वाचतो, console/logs पाहतो, docs तपासतो आणि गरज पडल्यास टीममेटशी बोलतो.",
-    starterExample: "First I read error message check console log search docs then ask senior if still stuck"
-  },
-  {
-    id: 14,
-    category: "Project",
-    topic: "Explain your favorite MERN project in 3–4 simple lines.",
-    marathiHint: "प्रोजेक्ट कशासाठी आहे, कोणते तंत्रज्ञान वापरले आणि युझरला काय फायदा होतो ते सांगा.",
-    starterExample: "I build study platform use React Node MongoDB where student upload PDF and practice interview"
-  },
-  {
-    id: 15,
-    category: "React.js",
-    topic: "Why are keys important when rendering lists in React?",
-    marathiHint: "लिस्टमधील कोणता आयटम बदलला, जोडला किंवा काढला हे ओळखण्यासाठी React ला unique key लागते.",
-    starterExample: "Key help React know which list item change or delete so UI update correct"
-  }
-];
+export { DAILY_SPEAKING_TOPICS };
 
 /**
  * Deterministically pick today's speaking topic with optional offset for shuffling
@@ -216,6 +111,62 @@ const polishSentenceHeuristic = (originalText, topic = "") => {
     "I build",
     "I built",
     "तुम्ही बनवलेल्या प्रोजेक्टबद्दल सांगताना 'I built...' (भूतकाळ) वापरावे."
+  );
+  applyFix(
+    /\bi complete\b/gi,
+    "I completed",
+    "I complete",
+    "I completed",
+    "शिक्षण पूर्ण झाल्याचे सांगताना 'I completed' (भूतकाळ) वापरावे."
+  );
+  applyFix(
+    /\bdiscuss about\b/gi,
+    "discuss",
+    "discuss about",
+    "discuss",
+    "'discuss' नंतर 'about' लावत नाहीत — थेट 'discuss this topic' असे बोलतात."
+  );
+  applyFix(
+    /\brevert back\b/gi,
+    "reply",
+    "revert back",
+    "reply",
+    "'revert back' ऐवजी सोपे व अचूक 'reply' किंवा 'get back to you' वापरावे."
+  );
+  applyFix(
+    /\bmore better\b/gi,
+    "much better",
+    "more better",
+    "much better",
+    "'better' आधी 'more' लावत नाहीत; 'much better' बरोबर आहे."
+  );
+  applyFix(
+    /\bdidn'?t went\b/gi,
+    "didn't go",
+    "didn't went",
+    "didn't go",
+    "'did / didn't' सोबत नेहमी क्रियापदाचे पहिले रूप ('go') वापरतात."
+  );
+  applyFix(
+    /\bi am having\b/gi,
+    "I have",
+    "I am having",
+    "I have",
+    "अनुभव किंवा कौशल्य सांगताना 'I am having' ऐवजी 'I have' वापरणे जास्त योग्य आहे."
+  );
+  applyFix(
+    /\bi am improve\b/gi,
+    "I am improving",
+    "I am improve",
+    "I am improving",
+    "'am' नंतर चालू क्रिया सांगताना क्रियापदाला '-ing' ('improving') लावतात."
+  );
+  applyFix(
+    /\bvery much good\b/gi,
+    "very good",
+    "very much good",
+    "very good",
+    "'very much good' ऐवजी फक्त 'very good' किंवा 'really good' वापरावे."
   );
 
   // Capitalize first character & ensure ending punctuation
