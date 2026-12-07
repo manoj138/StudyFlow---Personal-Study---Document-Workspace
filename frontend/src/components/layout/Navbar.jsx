@@ -78,6 +78,13 @@ const INTERVIEW_MENU_ITEMS = [
     desc: "Anti-panic & rescue phrases",
     icon: Shield,
     iconClass: "text-rose-400"
+  },
+  {
+    to: "/resume-builder",
+    label: "ATS Resume Builder",
+    desc: "1-page role clones & PDF export",
+    icon: FileText,
+    iconClass: "text-amber-400"
   }
 ];
 

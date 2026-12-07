@@ -18,6 +18,7 @@ import { SelfIntroPage } from "./pages/SelfIntroPage";
 import { EnglishPolisherPage } from "./pages/EnglishPolisherPage";
 import { CalmInterviewPage } from "./pages/CalmInterviewPage";
 import { ApplyKitPage } from "./pages/ApplyKitPage";
+import { ResumeBuilderPage } from "./pages/ResumeBuilderPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -144,6 +145,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <ApplyKitPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/resume-builder"
+                  element={
+                    <ProtectedRoute>
+                      <ResumeBuilderPage />
                     </ProtectedRoute>
                   }
                 />

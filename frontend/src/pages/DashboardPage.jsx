@@ -783,8 +783,8 @@ export const DashboardPage = () => {
               <Button variant="outline" size="sm" icon={Briefcase} onClick={() => navigate("/apply-kit")}>
                 Apply Kit
               </Button>
-              <Button variant="outline" size="sm" icon={RotateCcw} onClick={() => navigate("/revision")}>
-                Revision
+              <Button variant="outline" size="sm" icon={FileText} onClick={() => navigate("/resume-builder")}>
+                ATS Resume
               </Button>
               <Button variant="outline" size="sm" icon={Plus} onClick={() => setShowSubjectModal(true)}>
                 New Track
