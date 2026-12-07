@@ -14,6 +14,7 @@ import { InterviewHubPage } from "./pages/InterviewHubPage";
 import { InterviewRoomPage } from "./pages/InterviewRoomPage";
 import { ChallengeHubPage } from "./pages/ChallengeHubPage";
 import { ChallengeViewPage } from "./pages/ChallengeViewPage";
+import { SelfIntroPage } from "./pages/SelfIntroPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -110,6 +111,14 @@ function App() {
                 <Route
                   path="/roadmap"
                   element={<Navigate to="/challenge" replace />}
+                />
+                <Route
+                  path="/self-intro"
+                  element={
+                    <ProtectedRoute>
+                      <SelfIntroPage />
+                    </ProtectedRoute>
+                  }
                 />
 
                 <Route path="*" element={<Navigate to="/" replace />} />

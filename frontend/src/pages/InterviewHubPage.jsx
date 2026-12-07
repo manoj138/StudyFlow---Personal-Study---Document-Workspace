@@ -199,17 +199,27 @@ export const InterviewHubPage = () => {
         title="Technical Interview Hub"
         description="Self-study technical interview sets with keyboard-first active recall, standard benchmark answers, and optional voice scoring."
         actions={
-          <Button
-            variant="indigo"
-            size="sm"
-            icon={Plus}
-            onClick={() => {
-              resetCreateForm();
-              setIsCreateOpen(true);
-            }}
-          >
-            New Interview Set
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={FileText}
+              onClick={() => navigate("/self-intro")}
+            >
+              Resume Self-Intro
+            </Button>
+            <Button
+              variant="indigo"
+              size="sm"
+              icon={Plus}
+              onClick={() => {
+                resetCreateForm();
+                setIsCreateOpen(true);
+              }}
+            >
+              New Interview Set
+            </Button>
+          </div>
         }
       />
 
