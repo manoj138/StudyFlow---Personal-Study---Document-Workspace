@@ -17,6 +17,7 @@ import { ChallengeViewPage } from "./pages/ChallengeViewPage";
 import { SelfIntroPage } from "./pages/SelfIntroPage";
 import { EnglishPolisherPage } from "./pages/EnglishPolisherPage";
 import { CalmInterviewPage } from "./pages/CalmInterviewPage";
+import { ApplyKitPage } from "./pages/ApplyKitPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -135,6 +136,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <CalmInterviewPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/apply-kit"
+                  element={
+                    <ProtectedRoute>
+                      <ApplyKitPage />
                     </ProtectedRoute>
                   }
                 />

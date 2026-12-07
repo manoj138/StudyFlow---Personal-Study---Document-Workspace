@@ -17,7 +17,8 @@ import {
   CalendarCheck,
   FileText,
   Sparkles,
-  Shield
+  Shield,
+  Briefcase
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -131,6 +132,18 @@ export const Navbar = () => {
           >
             <Shield size={13} className="text-rose-400" />
             <span>Calm Coach</span>
+          </Link>
+
+          <Link
+            to="/apply-kit"
+            className={`px-2.5 py-1 rounded-[4px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap ${
+              isActive("/apply-kit")
+                ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+            }`}
+          >
+            <Briefcase size={13} className="text-sky-400" />
+            <span>Apply Kit</span>
           </Link>
 
           <Link
@@ -337,6 +350,22 @@ export const Navbar = () => {
               <div className="flex items-center gap-2">
                 <Shield size={13} className="text-rose-400" />
                 <span>Calm Interview Coach</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
+
+            <Link
+              to="/apply-kit"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                isActive("/apply-kit")
+                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Briefcase size={13} className="text-sky-400" />
+                <span>Job Apply Kit & HR Calls</span>
               </div>
               <ChevronRight size={13} className="text-zinc-500" />
             </Link>

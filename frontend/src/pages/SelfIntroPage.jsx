@@ -374,6 +374,16 @@ export const SelfIntroPage = () => {
         title="Resume AI Studio & Self-Intro"
         description="Upload your Resume PDF to get easy, spoken-ready professional English self-introductions, STAR project pitches, cross-questions, ATS audit, and JD match."
         badge="Resume Studio"
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Briefcase}
+            onClick={() => navigate("/apply-kit")}
+          >
+            Job Apply Kit & HR Calls
+          </Button>
+        }
       />
 
       {errorMsg && (
