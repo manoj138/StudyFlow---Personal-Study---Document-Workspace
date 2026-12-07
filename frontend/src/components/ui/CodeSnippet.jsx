@@ -24,22 +24,22 @@ export const CodeSnippet = ({
 
   return (
     <div
-      className={`rounded-lg border border-white/[0.08] bg-[#08090C] overflow-hidden text-xs font-mono shadow-sm ${className}`}
+      className={`min-w-0 w-full max-w-full rounded-lg border border-white/[0.08] bg-[#08090C] overflow-hidden text-xs font-mono shadow-sm ${className}`}
     >
-      <div className="flex items-center justify-between px-3.5 py-2 border-b border-white/[0.06] bg-[#0E1015] text-zinc-400">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-zinc-700" />
-          <span className="text-[11px] font-semibold text-zinc-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-3.5 py-2 border-b border-white/[0.06] bg-[#0E1015] text-zinc-400">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2.5 h-2.5 rounded-full bg-zinc-700 shrink-0" />
+          <span className="text-[11px] font-semibold text-zinc-300 truncate">
             {title || language}
           </span>
-          <span className="text-[10px] text-zinc-500">
+          <span className="text-[10px] text-zinc-500 shrink-0">
             {lineCount} {lineCount === 1 ? "line" : "lines"}
           </span>
         </div>
 
         <button
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer shrink-0"
           title="Copy code to clipboard"
         >
           {copied ? (

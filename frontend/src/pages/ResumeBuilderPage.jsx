@@ -81,10 +81,14 @@ export const ResumeBuilderPage = () => {
   const [tailoring, setTailoring] = useState(false);
   const [jdAnalysis, setJdAnalysis] = useState(null);
 
-  // Live 1-page fit calculation
+  // Live 1-page fit calculation & responsive preview scaling
   const sheetRef = useRef(null);
+  const previewContainerRef = useRef(null);
   const fileInputRef = useRef(null);
   const [pageFitPercent, setPageFitPercent] = useState(85);
+  const [mobilePane, setMobilePane] = useState("editor"); // "editor" | "preview" for <xl screens
+  const [previewScale, setPreviewScale] = useState(1);
+  const [sheetHeightPx, setSheetHeightPx] = useState(1123);
 
   useEffect(() => {
     loadAllResumes();
@@ -95,12 +99,33 @@ export const ResumeBuilderPage = () => {
     const measure = () => {
       if (!sheetRef.current) return;
       const h = sheetRef.current.scrollHeight;
+      setSheetHeightPx(h || 1123);
       setPageFitPercent(Math.round((h / A4_MAX_PX) * 100));
     };
     measure();
     const timer = setTimeout(measure, 120);
     return () => clearTimeout(timer);
-  }, [draft]);
+  }, [draft, mobilePane]);
+
+  useEffect(() => {
+    const el = previewContainerRef.current;
+    if (!el) return;
+    const A4_WIDTH_PX = 794; // 210mm at 96dpi
+    const updateScale = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        setPreviewScale(Math.min(1, w / A4_WIDTH_PX));
+      }
+    };
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    window.addEventListener("resize", updateScale);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [draft, mobilePane]);
 
   const flashStatus = (msg) => {
     setStatusMsg(msg);
@@ -292,7 +317,7 @@ export const ResumeBuilderPage = () => {
           description="Keep one Master Resume, clone it per role, reorder or toggle bullets without breaking formatting, and export a real selectable-text A4 PDF."
           badge={dirty ? "Unsaved Edits" : "1-Page Locked"}
           actions={
-            <>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -319,7 +344,7 @@ export const ResumeBuilderPage = () => {
                   setShowCloneBar(!showCloneBar);
                 }}
               >
-                Clone for Role
+                Clone Role
               </Button>
               <Button
                 variant={dirty ? "indigo" : "outline"}
@@ -331,9 +356,9 @@ export const ResumeBuilderPage = () => {
                 {saving ? "Saving..." : dirty ? "Save Changes" : "Saved"}
               </Button>
               <Button variant="primary" size="sm" icon={Download} onClick={handleExportPdf}>
-                Export 1-Page PDF
+                Export PDF
               </Button>
-            </>
+            </div>
           }
         />
 
@@ -376,7 +401,7 @@ export const ResumeBuilderPage = () => {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={isOverflowing ? "warning" : "success"} size="sm">
                   {isOverflowing ? <AlertTriangle size={11} className="mr-1 inline" /> : null}
                   Page Fit: {pageFitPercent}% {isOverflowing ? "(Trim or Compact)" : "(1 Page Safe)"}
@@ -435,12 +460,40 @@ export const ResumeBuilderPage = () => {
         </Card>
       </div>
 
+      {/* Mobile/Tablet View Switcher (<xl) */}
+      {draft && (
+        <div className="no-print xl:hidden flex items-center gap-2 p-1 rounded-lg bg-[#0E1015] border border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => setMobilePane("editor")}
+            className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-colors ${
+              mobilePane === "editor"
+                ? "bg-indigo-600 text-white"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Edit Resume
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("preview")}
+            className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-colors ${
+              mobilePane === "preview"
+                ? "bg-indigo-600 text-white"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Live A4 Preview ({pageFitPercent}%)
+          </button>
+        </div>
+      )}
+
       {/* Main Split Workspace: Editor (Left) + Live A4 Preview (Right / Print Sheet) */}
       {draft && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* LEFT: Structured Editor */}
-          <div className="no-print xl:col-span-5 space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className={`no-print xl:col-span-5 space-y-4 min-w-0 ${mobilePane === "preview" ? "hidden xl:block" : "block"}`}>
+            <div className="w-full overflow-x-auto no-scrollbar">
               <SegmentedTabs tabs={EDITOR_TABS} activeTab={activeTab} onChange={setActiveTab} />
             </div>
 
@@ -580,7 +633,7 @@ export const ResumeBuilderPage = () => {
                 {/* TAB: SKILLS */}
                 {activeTab === "skills" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-zinc-400">
                         Reorder categories with ↑ / ↓ for the target company (e.g., React first vs Node first).
                       </p>
@@ -601,7 +654,7 @@ export const ResumeBuilderPage = () => {
 
                     {(draft.skillGroups || []).map((group, idx) => (
                       <div key={idx} className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <input
                             type="text"
                             value={group.category}
@@ -612,9 +665,9 @@ export const ResumeBuilderPage = () => {
                                 return { ...p, skillGroups: list };
                               })
                             }
-                            className="h-8 bg-[#0E1015] border border-white/[0.1] rounded px-2.5 text-xs font-semibold text-white flex-1"
+                            className="h-8 bg-[#0E1015] border border-white/[0.1] rounded px-2.5 text-xs font-semibold text-white flex-1 min-w-[140px]"
                           />
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
                               onClick={() =>
@@ -691,7 +744,7 @@ export const ResumeBuilderPage = () => {
                 {/* TAB: EXPERIENCE */}
                 {activeTab === "experience" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-zinc-400">Toggle bullets ON/OFF or reorder without touching layout.</p>
                       <Button
                         variant="outline"
@@ -766,7 +819,7 @@ export const ResumeBuilderPage = () => {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="text"
                             value={exp.role || ""}
@@ -852,7 +905,7 @@ export const ResumeBuilderPage = () => {
                                     return { ...p, experience: list };
                                   })
                                 }
-                                className="flex-1 bg-[#0E1015] border border-white/[0.1] rounded p-1.5 text-xs text-zinc-200"
+                                className="flex-1 min-w-0 bg-[#0E1015] border border-white/[0.1] rounded p-1.5 text-xs text-zinc-200"
                               />
                               <button
                                 type="button"
@@ -898,7 +951,7 @@ export const ResumeBuilderPage = () => {
                 {/* TAB: PROJECTS */}
                 {activeTab === "projects" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-zinc-400">Move matching projects to the top using ↑ / ↓.</p>
                       <Button
                         variant="outline"
@@ -1044,7 +1097,7 @@ export const ResumeBuilderPage = () => {
                                     return { ...p, projects: list };
                                   })
                                 }
-                                className="flex-1 bg-[#0E1015] border border-white/[0.1] rounded p-1.5 text-xs text-zinc-200"
+                                className="flex-1 min-w-0 bg-[#0E1015] border border-white/[0.1] rounded p-1.5 text-xs text-zinc-200"
                               />
                               <button
                                 type="button"
@@ -1091,7 +1144,7 @@ export const ResumeBuilderPage = () => {
                 {activeTab === "education" && (
                   <div className="space-y-4">
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-white">Education</span>
                         <Button
                           variant="outline"
@@ -1113,7 +1166,7 @@ export const ResumeBuilderPage = () => {
 
                       {(draft.education || []).map((ed, idx) => (
                         <div key={idx} className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-2">
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input
                               type="text"
                               value={ed.degree || ""}
@@ -1183,7 +1236,7 @@ export const ResumeBuilderPage = () => {
                     </div>
 
                     <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-white">Certifications & Highlights</span>
                         <Button
                           variant="outline"
@@ -1225,7 +1278,7 @@ export const ResumeBuilderPage = () => {
                                 return { ...p, certifications: list };
                               })
                             }
-                            className="flex-1 h-8 bg-[#08090C] border border-white/[0.1] rounded px-2.5 text-xs text-white"
+                            className="flex-1 min-w-0 h-8 bg-[#08090C] border border-white/[0.1] rounded px-2.5 text-xs text-white"
                           />
                           <button
                             type="button"
@@ -1342,7 +1395,7 @@ export const ResumeBuilderPage = () => {
           </div>
 
           {/* RIGHT: Live A4 Preview & Print Container */}
-          <div className="xl:col-span-7 space-y-3 ats-print-container">
+          <div className={`xl:col-span-7 space-y-3 ats-print-container min-w-0 ${mobilePane === "editor" ? "hidden xl:block print:block" : "block"}`}>
             <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-[#0E1015] border border-white/[0.08] rounded-lg px-3.5 py-2.5">
               <div className="flex items-center gap-2 text-xs">
                 <FileText size={14} className="text-indigo-400" />
@@ -1371,8 +1424,24 @@ export const ResumeBuilderPage = () => {
               </div>
             </div>
 
-            <div className="overflow-x-auto pb-4 ats-print-container">
-              <AtsResumeSheet ref={sheetRef} resume={draft} />
+            <div ref={previewContainerRef} className="w-full overflow-hidden pb-4 ats-print-container">
+              <div
+                className="ats-scale-outer mx-auto"
+                style={{
+                  width: `${Math.round(794 * previewScale)}px`,
+                  height: `${Math.round(sheetHeightPx * previewScale)}px`
+                }}
+              >
+                <div
+                  className="ats-scale-inner origin-top-left"
+                  style={{
+                    width: "210mm",
+                    transform: `scale(${previewScale})`
+                  }}
+                >
+                  <AtsResumeSheet ref={sheetRef} resume={draft} />
+                </div>
+              </div>
             </div>
           </div>
         </div>

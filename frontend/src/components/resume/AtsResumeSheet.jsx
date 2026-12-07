@@ -254,7 +254,7 @@ export const AtsResumeSheet = React.forwardRef(({ resume }, ref) => {
           <h2 className={sectionTitleClass}>Education</h2>
           <div className="space-y-1">
             {visibleEducation.map((ed, idx) => (
-              <div key={idx} className="flex items-baseline justify-between gap-2">
+              <div key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <div className={d.bodySize}>
                   <span className="font-bold text-black">{ed.degree}</span>
                   {ed.institution ? <span className="text-neutral-800"> — {ed.institution}</span> : null}

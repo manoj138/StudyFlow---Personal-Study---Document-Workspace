@@ -541,7 +541,7 @@ export const CalmInterviewPage = () => {
       />
 
       {/* Metrics Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <MetricCard
           label="Peak Calmness Score"
           value={`${bestCalmScore}%`}
@@ -559,6 +559,7 @@ export const CalmInterviewPage = () => {
           value={recentSessions.length}
           subtext="Pressure Sessions"
           icon={CheckCircle2}
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 
@@ -602,7 +603,7 @@ export const CalmInterviewPage = () => {
                 Do 1 minute of 4-4-4 breathing right before joining your interview call to stop heart-racing panic.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col items-center justify-center py-6 space-y-6">
+            <CardContent className="flex flex-col items-center justify-center py-6 space-y-6 overflow-hidden">
               <div
                 className={`w-44 h-44 rounded-full border-4 flex flex-col items-center justify-center text-center p-4 transition-transform duration-1000 ${
                   breathingActive
@@ -649,7 +650,7 @@ export const CalmInterviewPage = () => {
 
           {/* Voice Warm-Up Intro */}
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle>Voice Warm-Up (Clear Your Throat & Flow)</CardTitle>
                 <CardDescription>
@@ -912,7 +913,7 @@ export const CalmInterviewPage = () => {
                         </div>
 
                         <div className="p-3 rounded-lg bg-emerald-500/[0.05] border border-emerald-500/30 space-y-1">
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-[11px] font-mono text-emerald-400 uppercase font-semibold">
                               Easier & Cleaner English
                             </span>
@@ -947,7 +948,7 @@ export const CalmInterviewPage = () => {
               {/* 3-Step Answer Formula Cards */}
               {showFormulaBoxes && (
                 <div className="space-y-3 pt-2 border-t border-white/[0.08]">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono uppercase text-zinc-300 flex items-center gap-1.5">
                       <Layers size={13} className="text-indigo-400" />
                       <span>3-Step Anti-Blank Formula (Remember Only These 3 Parts)</span>
@@ -1023,7 +1024,7 @@ export const CalmInterviewPage = () => {
 
           {(simStage === "ai_speaking" || simStage === "running") && simQueue[simIdx] && (
             <Card className="border-indigo-500/40">
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge variant="accent" size="sm">
                     Question {simIdx + 1} of {simQueue.length}
@@ -1046,7 +1047,7 @@ export const CalmInterviewPage = () => {
                 </h2>
 
                 {simStage === "ai_speaking" ? (
-                  <div className="p-4 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-2">
+                  <div className="p-4 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs sm:text-sm text-indigo-200 flex items-center gap-2">
                       <Volume2 size={16} className="animate-pulse" /> Interviewer asking question...
                     </span>
@@ -1084,7 +1085,7 @@ export const CalmInterviewPage = () => {
                       className="w-full bg-[#08090C] border border-white/[0.1] rounded-lg p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
                     />
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-zinc-500 font-mono flex items-center gap-1.5">
                         <Mic size={13} className={isListening ? "text-rose-400 animate-pulse" : ""} />
                         {isListening ? "Mic Active" : "Typing / Mic Standby"}
@@ -1183,7 +1184,7 @@ export const CalmInterviewPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {rescuePhrases.map((item) => (
             <Card key={item.id}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
                 <Badge variant="accent" size="sm">
                   {item.situation}
                 </Badge>

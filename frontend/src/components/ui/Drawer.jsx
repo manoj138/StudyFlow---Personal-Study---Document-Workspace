@@ -50,25 +50,25 @@ export const Drawer = ({
       <div
         className={`relative z-10 w-full ${width} h-full bg-[#0E1015] border-white/[0.08] text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07),0_16px_36px_-8px_rgba(0,0,0,0.85)] flex flex-col justify-between ${sideStyles} ${className}`}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-[#08090C]/60">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/[0.06] bg-[#08090C]/60 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             {Icon && (
-              <div className="p-1.5 rounded-md bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
+              <div className="p-1.5 rounded-md bg-white/[0.05] text-zinc-300 border border-white/[0.08] shrink-0">
                 <Icon size={15} />
               </div>
             )}
-            <h3 className="text-sm font-semibold text-zinc-100 tracking-tight">{title}</h3>
+            <h3 className="text-sm font-semibold text-zinc-100 tracking-tight truncate">{title}</h3>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           >
             <X size={15} />
           </button>
         </div>
 
-        <div className="p-5 flex-1 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-5 flex-1 overflow-y-auto">{children}</div>
       </div>
     </div>,
     document.body

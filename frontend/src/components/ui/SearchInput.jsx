@@ -29,7 +29,7 @@ export const SearchInput = ({
         onChange={onChange}
         disabled={disabled}
         placeholder={placeholder}
-        className="w-full h-9 pl-9 pr-14 text-xs sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border border-white/[0.08] hover:border-white/[0.14] focus:border-white/[0.25] focus:outline-none transition-colors duration-150 font-mono disabled:opacity-50"
+        className="w-full h-10 sm:h-9 pl-9 pr-9 sm:pr-14 text-base sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border border-white/[0.08] hover:border-white/[0.14] focus:border-white/[0.25] focus:outline-none transition-colors duration-150 font-mono disabled:opacity-50"
         {...props}
       />
 
@@ -44,7 +44,7 @@ export const SearchInput = ({
             <X size={13} />
           </button>
         ) : shortcut ? (
-          <Kbd className="opacity-70">{shortcut}</Kbd>
+          <Kbd className="opacity-70 hidden sm:inline-flex">{shortcut}</Kbd>
         ) : null}
       </div>
     </div>

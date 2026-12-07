@@ -57,7 +57,7 @@ console.log('5');
   return (
     <div className="min-h-screen bg-[#08090C] bg-luxury-mesh text-zinc-100 flex flex-col justify-between selection:bg-indigo-500/30 selection:text-white font-sans antialiased">
       {/* 1. Hero Section */}
-      <section className="relative pt-16 pb-20 lg:pt-24 lg:pb-32 overflow-hidden">
+      <section className="relative pt-10 pb-14 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-32 overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
           {/* Top Status Pill */}
           <motion.div
@@ -80,7 +80,7 @@ console.log('5');
             transition={{ duration: 0.5, delay: 0.1 }}
             className="space-y-4"
           >
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-white max-w-4xl mx-auto leading-[1.08]">
+            <h1 className="text-3xl sm:text-5xl lg:text-7xl font-bold tracking-tight text-white max-w-4xl mx-auto leading-[1.1]">
               Master Senior Technical Interviews.{" "}
               <span className="text-zinc-400">
                 Not Just Passive Notes.
@@ -129,17 +129,17 @@ console.log('5');
           >
             <div className="rounded-lg border border-white/[0.1] bg-[#0E1015] shadow-[0_20px_50px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden">
               {/* Window Header */}
-              <div className="flex items-center justify-between px-4 py-3 bg-[#08090C] border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56] opacity-80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] opacity-80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f] opacity-80" />
-                  <span className="ml-2 text-[11px] font-mono text-zinc-400 font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 bg-[#08090C] border-b border-white/[0.06]">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56] opacity-80 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] opacity-80 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f] opacity-80 shrink-0" />
+                  <span className="ml-1 sm:ml-2 text-[11px] font-mono text-zinc-400 font-medium truncate">
                     studyflow-drill ~ node-event-loop.ts
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Badge variant="accent" size="sm">Active Recall Drill</Badge>
                   <button
                     onClick={handleCopyCode}
@@ -152,10 +152,10 @@ console.log('5');
               </div>
 
               {/* Terminal Body */}
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between">
+              <div className="p-4 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="warning" size="sm">{sampleQuestion.category}</Badge>
-                  <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-500">
+                  <div className="hidden sm:flex items-center gap-1.5 text-xs font-mono text-zinc-500">
                     <span>Press</span>
                     <Kbd>Space</Kbd>
                     <span>to reveal benchmark answer</span>
@@ -171,10 +171,10 @@ console.log('5');
                 </pre>
 
                 {/* Model Answer Preview Box */}
-                <div className="p-4 rounded-md bg-white/[0.02] border border-white/[0.06] space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
+                <div className="p-3.5 sm:p-4 rounded-md bg-white/[0.02] border border-white/[0.06] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-mono text-zinc-400">
                     <span className="flex items-center gap-1.5 text-zinc-300 font-medium">
-                      <Sparkles size={13} className="text-indigo-400" />
+                      <Sparkles size={13} className="text-indigo-400 shrink-0" />
                       <span>Benchmark Interview Answer</span>
                     </span>
                     <span className="text-emerald-400 font-semibold">Senior Interview Standard</span>
@@ -194,8 +194,8 @@ console.log('5');
                 </div>
 
                 {/* Spaced Repetition Keyboard Pill */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.06] text-xs font-mono text-zinc-400">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-2 border-t border-white/[0.06] text-[11px] sm:text-xs font-mono text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <span className="flex items-center gap-1.5">
                       <Kbd>1</Kbd> <span className="text-rose-400 font-semibold">Again</span> (Tomorrow)
                     </span>
@@ -369,14 +369,14 @@ console.log('5');
       {/* 4. Luxury Footer */}
       <footer className="border-t border-white/[0.06] py-8 text-center text-xs text-zinc-500 font-mono">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <img src="/logo.png" alt="Logo" className="w-5 h-5 object-contain" />
             <span className="text-zinc-400 font-semibold">StudyFlow Workspace</span>
             <span>•</span>
             <span>Linear Developer Standard</span>
           </div>
 
-          <div className="flex items-center gap-4 text-zinc-400">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-zinc-400">
             <Link to="/interview" className="hover:text-white transition-colors">Interview Hub</Link>
             <Link to="/library" className="hover:text-white transition-colors">Library</Link>
             <Link to="/revision" className="hover:text-white transition-colors">Revision Deck</Link>

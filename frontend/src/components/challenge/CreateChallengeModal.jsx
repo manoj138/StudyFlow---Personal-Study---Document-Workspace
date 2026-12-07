@@ -130,19 +130,19 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#0E1015] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="relative w-full max-w-2xl bg-[#0E1015] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-white/[0.02]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500/20 via-cyan-500/20 to-emerald-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-              <Sparkles size={20} />
+        <div className="flex items-start sm:items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-indigo-500/20 via-cyan-500/20 to-emerald-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
+              <Sparkles size={18} />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-bold text-zinc-100 leading-snug">
                 Create Study Challenge Roadmap
               </h3>
-              <p className="text-xs text-zinc-400">
+              <p className="text-[11px] sm:text-xs text-zinc-400">
                 AI generates an interactive day-by-day roadmap with checklists & schedules
               </p>
             </div>
@@ -150,30 +150,30 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
           <button
             onClick={onClose}
             disabled={loading}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Quick Demo Template Banner */}
-        <div className="px-6 py-2.5 bg-gradient-to-r from-indigo-950/40 via-cyan-950/30 to-emerald-950/40 border-b border-white/[0.06] flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-2.5 bg-gradient-to-r from-indigo-950/40 via-cyan-950/30 to-emerald-950/40 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 text-xs text-indigo-200">
-            <Layers size={14} className="text-indigo-400" />
+            <Layers size={14} className="text-indigo-400 shrink-0" />
             <span>Want the exact roadmap from your image?</span>
           </div>
           <button
             type="button"
             onClick={handleLoadDemo}
             disabled={loading}
-            className="text-xs font-semibold px-2.5 py-1 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 transition-colors flex items-center gap-1.5"
+            className="text-xs font-semibold px-2.5 py-1.5 sm:py-1 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 transition-colors flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
           >
             <span>Load 30-Day Developer Template</span>
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
           {error && (
             <div className="p-3 text-xs bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-lg">
               {error}
@@ -197,14 +197,15 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
             <button
               type="button"
               onClick={() => setActiveTab("file")}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 py-2 px-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === "file"
                   ? "bg-indigo-600 text-white shadow-md font-semibold"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <UploadCloud size={14} />
-              <span>Upload Syllabus File (.pdf / .md / .txt)</span>
+              <UploadCloud size={14} className="shrink-0" />
+              <span className="sm:hidden">Upload File</span>
+              <span className="hidden sm:inline">Upload Syllabus File (.pdf / .md / .txt)</span>
             </button>
           </div>
 
@@ -301,7 +302,7 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5">
                 {dayPresets.map((days) => (
                   <button
                     key={days}
@@ -319,7 +320,7 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
                     {days}d
                   </button>
                 ))}
-                <div className="col-span-1">
+                <div className="col-span-3 sm:col-span-2 md:col-span-1">
                   <input
                     type="number"
                     min="1"
@@ -327,7 +328,7 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
                     value={customDays}
                     onChange={(e) => setCustomDays(e.target.value)}
                     placeholder="Custom"
-                    className={`w-full py-1.5 px-2 rounded-lg text-xs font-mono text-center border focus:outline-none ${
+                    className={`w-full py-1.5 px-2 rounded-lg text-base sm:text-xs font-mono text-center border focus:outline-none ${
                       customDays
                         ? "bg-indigo-600/30 border-indigo-500 text-indigo-200 font-bold"
                         : "bg-[#141721] border-white/[0.08] text-zinc-400"
@@ -372,19 +373,19 @@ export const CreateChallengeModal = ({ isOpen, onClose, onCreated }) => {
             </div>
 
             {/* Submit Action */}
-            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-end gap-2.5">
+            <div className="pt-3 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] transition-colors"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 hover:from-indigo-400 hover:to-indigo-600 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 flex items-center gap-2 transition-all disabled:opacity-60"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 hover:from-indigo-400 hover:to-indigo-600 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60"
               >
                 {loading ? (
                   <>

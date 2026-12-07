@@ -19,7 +19,7 @@ export const Textarea = ({
     <textarea
       rows={rows}
       disabled={disabled}
-      className={`w-full p-3 text-xs sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border transition-colors duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed leading-relaxed ${
+      className={`w-full p-3 text-base sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border transition-colors duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed leading-relaxed ${
         mono ? "font-mono" : "font-sans"
       } ${
         error

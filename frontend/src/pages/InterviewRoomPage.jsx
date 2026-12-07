@@ -452,8 +452,8 @@ export const InterviewRoomPage = () => {
 
     return (
       <div className="min-h-screen bg-[#08090C] p-4 sm:p-6 lg:p-10 max-w-4xl mx-auto flex items-center justify-center font-sans">
-        <Card className="w-full space-y-6 p-6 sm:p-8">
-          <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+        <Card className="w-full space-y-6 p-4 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-800">
             <div className="space-y-1">
               <Badge variant="success" icon={Trophy}>Session Completed</Badge>
               <h1 className="text-xl font-bold text-zinc-100 tracking-tight">
@@ -513,7 +513,7 @@ export const InterviewRoomPage = () => {
                     key={q._id}
                     className="p-3 rounded-md bg-zinc-900/60 border border-zinc-800/80 flex items-start justify-between gap-3 text-xs"
                   >
-                    <div className="space-y-1 max-w-[80%]">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <span className="font-medium text-zinc-200 block">
                         Q{idx + 1}: {q.question}
                       </span>
@@ -540,11 +540,11 @@ export const InterviewRoomPage = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
-            <Button variant="outline" onClick={() => navigate("/interview")}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-4 border-t border-zinc-800">
+            <Button variant="outline" onClick={() => navigate("/interview")} className="w-full sm:w-auto">
               Back to Interview Hub
             </Button>
-            <Button variant="primary" onClick={() => navigate("/revision")}>
+            <Button variant="primary" onClick={() => navigate("/revision")} className="w-full sm:w-auto">
               Open Revision Center
             </Button>
           </div>
@@ -556,9 +556,9 @@ export const InterviewRoomPage = () => {
   return (
     <div className="min-h-screen bg-[#08090C] text-zinc-100 font-sans flex flex-col justify-between">
       {/* Top Header Command Bar */}
-      <header className="bg-[#0E1015] border-b border-white/[0.08] px-4 sm:px-8 py-2.5 sticky top-0 z-20 flex items-center justify-between gap-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+      <header className="bg-[#0E1015] border-b border-white/[0.08] px-3 sm:px-8 py-2.5 sticky top-0 z-20 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         {/* Left: Back & Breadcrumb */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <Button
             variant="ghost"
             size="sm"
@@ -569,18 +569,19 @@ export const InterviewRoomPage = () => {
               navigate("/interview");
             }}
             title="Exit Room"
+            className="shrink-0"
           />
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-1">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-100 truncate">
                 {interviewSet.title}
               </h2>
-              <Badge variant="neutral" size="sm">{interviewSet.topic}</Badge>
+              <Badge variant="neutral" size="sm" className="hidden xs:inline-flex shrink-0">{interviewSet.topic}</Badge>
             </div>
-            <div className="text-[11px] font-mono text-zinc-500 flex items-center gap-2">
-              <span>Question {currentIndex + 1} of {questions.length}</span>
+            <div className="text-[11px] font-mono text-zinc-500 flex flex-wrap items-center gap-2">
+              <span>Q {currentIndex + 1} / {questions.length}</span>
               {questions.length > 20 && (
-                <div className="flex items-center gap-1 ml-2">
+                <div className="flex items-center gap-1">
                   <span className="text-[10px] text-zinc-400">Jump:</span>
                   <input
                     type="number"
@@ -596,7 +597,7 @@ export const InterviewRoomPage = () => {
                         }
                       }
                     }}
-                    className="w-14 px-1.5 py-0.5 bg-zinc-900 border border-zinc-700/80 rounded text-[11px] font-mono text-zinc-100 text-center focus:outline-none focus:border-indigo-400"
+                    className="w-12 sm:w-14 px-1.5 py-0.5 bg-zinc-900 border border-zinc-700/80 rounded text-xs sm:text-[11px] font-mono text-zinc-100 text-center focus:outline-none focus:border-indigo-400"
                     title={`Type question 1-${questions.length} and press Enter`}
                   />
                 </div>
@@ -615,9 +616,11 @@ export const InterviewRoomPage = () => {
           <span className="flex items-center gap-1 text-zinc-300">
             <Kbd>1</Kbd> Again
           </span>
+          <span className="text-zinc-700">•</span>
           <span className="flex items-center gap-1 text-zinc-300">
             <Kbd>2</Kbd> Good
           </span>
+          <span className="text-zinc-700">•</span>
           <span className="flex items-center gap-1 text-zinc-300">
             <Kbd>3</Kbd> Mastered
           </span>
@@ -628,7 +631,7 @@ export const InterviewRoomPage = () => {
         </div>
 
         {/* Right: Practice Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Button
             variant={enableVoiceMode ? "success" : "outline"}
             size="sm"
@@ -642,11 +645,13 @@ export const InterviewRoomPage = () => {
             }}
             title="Toggle candidate voice recording drill"
           >
-            {enableVoiceMode ? "Voice Drill: ON" : "Voice Drill: OFF"}
+            <span className="sm:hidden">{enableVoiceMode ? "Voice" : "Mic"}</span>
+            <span className="hidden sm:inline">{enableVoiceMode ? "Voice Drill: ON" : "Voice Drill: OFF"}</span>
           </Button>
 
           <Button variant="secondary" size="sm" onClick={handleFinishSession}>
-            Finish Review
+            <span className="sm:hidden">Finish</span>
+            <span className="hidden sm:inline">Finish Review</span>
           </Button>
         </div>
       </header>
@@ -663,7 +668,7 @@ export const InterviewRoomPage = () => {
       <main className="flex-1 max-w-4xl mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-5">
         {/* QUESTION CARD */}
         <Card className="space-y-4">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="accent" size="sm">
                 Question #{currentIndex + 1} of {questions.length}
@@ -726,7 +731,7 @@ export const InterviewRoomPage = () => {
             >
               {/* Standard Technical English Answer */}
               <Card>
-                <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles size={14} className="text-zinc-400" />
                     <CardTitle className="text-xs uppercase font-mono tracking-wider text-zinc-300">
@@ -776,7 +781,7 @@ export const InterviewRoomPage = () => {
 
               {/* Spaced Repetition Active Recall Rating Suite */}
               <Card>
-                <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <RotateCcw size={14} className="text-zinc-400" />
                     <span className="text-xs font-mono font-semibold text-zinc-300 uppercase tracking-wider">
@@ -831,7 +836,7 @@ export const InterviewRoomPage = () => {
         {/* OPTIONAL CANDIDATE VOICE STUDIO (ONLY WHEN EXPLICITLY TOGGLED ON) */}
         {enableVoiceMode && (
           <Card className="border-emerald-500/30">
-            <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${isListening ? "bg-emerald-400 animate-ping" : "bg-zinc-600"}`} />
                 <CardTitle className="text-xs uppercase font-mono tracking-wider text-zinc-300">
@@ -905,7 +910,7 @@ export const InterviewRoomPage = () => {
       </main>
 
       {/* Bottom Fixed Action Bar */}
-      <footer className="bg-[#0E1015] border-t border-white/[0.08] px-4 sm:px-8 py-3 sticky bottom-0 z-20 flex items-center justify-between gap-3 shadow-[0_-1px_0_rgba(255,255,255,0.06)]">
+      <footer className="bg-[#0E1015] border-t border-white/[0.08] px-3 sm:px-8 py-3 sticky bottom-0 z-20 flex items-center justify-between gap-2 sm:gap-3 shadow-[0_-1px_0_rgba(255,255,255,0.06)]">
         <Button
           variant="outline"
           size="sm"
@@ -913,7 +918,8 @@ export const InterviewRoomPage = () => {
           disabled={currentIndex === 0}
           onClick={handlePrev}
         >
-          Previous
+          <span className="sm:hidden">Prev</span>
+          <span className="hidden sm:inline">Previous</span>
         </Button>
 
         <div className="flex items-center gap-2">
@@ -942,7 +948,12 @@ export const InterviewRoomPage = () => {
           icon={ChevronRight}
           onClick={handleNext}
         >
-          {currentIndex === questions.length - 1 ? "Finish Session" : "Next Question"}
+          <span className="sm:hidden">
+            {currentIndex === questions.length - 1 ? "Finish" : "Next"}
+          </span>
+          <span className="hidden sm:inline">
+            {currentIndex === questions.length - 1 ? "Finish Session" : "Next Question"}
+          </span>
         </Button>
       </footer>
     </div>

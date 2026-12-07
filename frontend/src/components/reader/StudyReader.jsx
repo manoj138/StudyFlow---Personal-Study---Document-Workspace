@@ -95,7 +95,7 @@ export const StudyReader = ({ htmlContent = "", highlights = [] }) => {
   }
 
   return (
-    <div className="prose dark:prose-invert max-w-none text-zinc-200 font-sans space-y-4">
+    <div className="prose dark:prose-invert max-w-none min-w-0 w-full overflow-x-hidden text-zinc-200 font-sans space-y-4">
       {parts.map((part, index) => {
         if (part.type === "code") {
           return (

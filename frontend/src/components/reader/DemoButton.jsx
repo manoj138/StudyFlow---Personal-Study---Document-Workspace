@@ -12,8 +12,8 @@ export const DemoButton = ({ label = "Click Me" }) => {
   };
 
   return (
-    <div className="my-3 inline-block font-sans">
-      <div className="flex items-center gap-3">
+    <div className="my-3 inline-block max-w-full font-sans">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={handleClick}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 active:scale-95 transition-all cursor-pointer border border-indigo-400/30"

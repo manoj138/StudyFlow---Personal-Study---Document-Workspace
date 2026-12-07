@@ -55,7 +55,9 @@ export const ReaderPage = () => {
 
   // Active Tab for Sidebar: "toc", "highlights", "bookmarks", "notes"
   const [activeTab, setActiveTab] = useState("toc");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
 
   // Reader State
   const [currentPage, setCurrentPage] = useState(1);
@@ -162,7 +164,14 @@ export const ReaderPage = () => {
     return extracted;
   }, [document]);
 
+  const closeSidebarOnMobile = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  };
+
   const handleTocClick = (item) => {
+    closeSidebarOnMobile();
     if (item.id?.startsWith("heading-")) {
       const headings = mainCanvasRef.current?.querySelectorAll("h1, h2, h3");
       if (headings) {
@@ -327,7 +336,7 @@ export const ReaderPage = () => {
 
           setPopoverPos({
             top: popTop,
-            left: Math.max(160, Math.min(popLeft, canvasRect.width - 160))
+            left: Math.max(96, Math.min(popLeft, canvasRect.width - 96))
           });
         } else {
           setPopoverPos(null);
@@ -437,18 +446,18 @@ export const ReaderPage = () => {
   ];
 
   return (
-    <div className="h-[calc(100vh-53px)] bg-[#08090C] bg-luxury-mesh text-zinc-100 flex flex-col overflow-hidden font-sans antialiased">
+    <div className="h-[calc(100dvh-57px)] bg-[#08090C] bg-luxury-mesh text-zinc-100 flex flex-col overflow-hidden font-sans antialiased">
       {/* Precision Floating Reader Header */}
-      <header className="bg-[#0E1015] border-b border-white/[0.08] px-4 py-2 flex items-center justify-between z-20 shrink-0 gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+      <header className="bg-[#0E1015] border-b border-white/[0.08] px-3 sm:px-4 py-2 flex items-center justify-between z-20 shrink-0 gap-2 sm:gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         {/* Left: Back & Document Metadata */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
           <Button
             variant="ghost"
             size="sm"
             icon={ArrowLeft}
             onClick={() => navigate("/library")}
             title="Back to Library"
-            className="h-8 w-8 p-0"
+            className="h-8 w-8 p-0 shrink-0"
           />
 
           <Button
@@ -457,17 +466,17 @@ export const ReaderPage = () => {
             icon={Layers}
             onClick={() => setSidebarOpen(!sidebarOpen)}
             title="Toggle Sidebar"
-            className="h-8 w-8 p-0"
+            className="h-8 w-8 p-0 shrink-0"
           />
 
           <div className="flex flex-col min-w-0 flex-1">
             <h2 className="text-xs sm:text-sm font-semibold text-zinc-100 truncate max-w-full sm:max-w-md">
               {document.title}
             </h2>
-            <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-500">
-              <span>{document.subjectId?.name || document.subjectTitle || "General"}</span>
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] font-mono text-zinc-500 truncate">
+              <span className="truncate">{document.subjectId?.name || document.subjectTitle || "General"}</span>
               <span>•</span>
-              <span>Page {currentPage} of {document.totalPages || 1}</span>
+              <span className="shrink-0">Page {currentPage} of {document.totalPages || 1}</span>
             </div>
           </div>
         </div>
@@ -573,8 +582,93 @@ export const ReaderPage = () => {
         </div>
       </header>
 
+      {/* Mobile Secondary Reader Controls Bar */}
+      <div className="sm:hidden bg-[#0A0C10] border-b border-white/[0.06] px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0">
+        <div className="flex items-center bg-[#08090C] border border-white/[0.08] rounded-md p-0.5 gap-0.5">
+          <button
+            type="button"
+            onClick={() => setMode("study")}
+            className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+              mode === "study"
+                ? "bg-[#1C202C] text-white border border-white/[0.12]"
+                : "text-zinc-400"
+            }`}
+          >
+            Reflow
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("original")}
+            className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+              mode === "original"
+                ? "bg-[#1C202C] text-white border border-white/[0.12]"
+                : "text-zinc-400"
+            }`}
+          >
+            PDF
+          </button>
+        </div>
+
+        {mode === "study" && (
+          <div className="flex items-center gap-1 bg-[#08090C] border border-white/[0.08] rounded-md px-1.5 py-0.5 text-[11px] font-mono">
+            <button
+              type="button"
+              onClick={() => setFontSize(Math.max(12, fontSize - 2))}
+              className="text-zinc-300 px-1 font-bold"
+            >
+              A-
+            </button>
+            <span className="text-zinc-500">{fontSize}</span>
+            <button
+              type="button"
+              onClick={() => setFontSize(Math.min(28, fontSize + 2))}
+              className="text-zinc-300 px-1 font-bold"
+            >
+              A+
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handlePageInputSubmit} className="flex items-center gap-0.5 bg-[#08090C] border border-white/[0.08] rounded-md p-0.5 font-mono text-[11px]">
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => handlePageOrScrollChange(currentPage - 1)}
+            className="p-1 text-zinc-400 disabled:opacity-30"
+          >
+            <ChevronLeft size={12} />
+          </button>
+          <input
+            type="number"
+            min={1}
+            max={document.totalPages || 1}
+            value={inputPageVal}
+            onChange={(e) => setInputPageVal(e.target.value)}
+            onBlur={handlePageInputSubmit}
+            className="w-7 bg-transparent text-center font-bold text-zinc-200 focus:outline-none text-xs"
+          />
+          <span className="text-zinc-500 pr-1">/{document.totalPages || 1}</span>
+          <button
+            type="button"
+            disabled={currentPage >= (document.totalPages || 1)}
+            onClick={() => handlePageOrScrollChange(currentPage + 1)}
+            className="p-1 text-zinc-400 disabled:opacity-30"
+          >
+            <ChevronRight size={12} />
+          </button>
+        </form>
+      </div>
+
       {/* Main Workspace Area */}
       <div className="flex-1 flex overflow-hidden relative">
+        {/* Mobile Sidebar Backdrop */}
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-[1px] z-20 md:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
         {/* Sidebar Drawer */}
         <div
           className={`absolute md:relative inset-y-0 left-0 w-[85vw] max-w-[320px] md:w-80 bg-[#0E1015] border-r border-white/[0.08] flex flex-col z-30 transition-all duration-300 ${
@@ -628,6 +722,7 @@ export const ReaderPage = () => {
                     onClick={() => {
                       jumpToHighlight(h._id);
                       setEditingHighlight(h);
+                      closeSidebarOnMobile();
                     }}
                     className="p-3 rounded-md bg-[#0E1015] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer space-y-1.5 transition-colors"
                   >
@@ -658,7 +753,10 @@ export const ReaderPage = () => {
                 {bookmarks.map((b) => (
                   <div
                     key={b._id}
-                    onClick={() => handlePageOrScrollChange(b.pageNumber)}
+                    onClick={() => {
+                      handlePageOrScrollChange(b.pageNumber);
+                      closeSidebarOnMobile();
+                    }}
                     className="p-2.5 rounded-md bg-[#0E1015] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer flex items-center justify-between text-xs"
                   >
                     <span className="text-zinc-200 font-medium">{b.title || `Page ${b.pageNumber}`}</span>
@@ -723,26 +821,44 @@ export const ReaderPage = () => {
           ref={mainCanvasRef}
           onScroll={handleCanvasScroll}
           onMouseUp={handleTextSelection}
+          onTouchEnd={() => setTimeout(handleTextSelection, 250)}
           onClick={handleCanvasClick}
-          className="flex-1 overflow-y-auto p-4 sm:p-8 lg:p-12 relative flex justify-center"
+          className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-8 lg:p-12 relative flex justify-center"
         >
-          <div className="w-full max-w-3xl space-y-6" style={{ fontSize: `${fontSize}px` }}>
+          <div className="w-full max-w-3xl min-w-0 space-y-6" style={{ fontSize: `${fontSize}px` }}>
             {mode === "study" ? (
               <StudyReader
                 htmlContent={document.extractedText || document.content || ""}
                 highlights={highlights}
               />
             ) : (
-              <div className="w-full h-full min-h-[700px] rounded-lg overflow-hidden border border-white/[0.08] bg-[#0E1015]">
-                <iframe
-                  src={
-                    document.fileUrl?.startsWith("http")
-                      ? document.fileUrl
-                      : `${SERVER_BASE_URL}${document.fileUrl?.startsWith("/") ? "" : "/"}${document.fileUrl || document.filePath || ""}`
-                  }
-                  className="w-full h-[85vh] border-none"
-                  title="PDF Viewer"
-                />
+              <div className="w-full space-y-2">
+                <div className="flex sm:hidden items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0E1015] border border-white/[0.08] text-xs">
+                  <span className="text-zinc-400 truncate">Mobile PDF fallback:</span>
+                  <a
+                    href={
+                      document.fileUrl?.startsWith("http")
+                        ? document.fileUrl
+                        : `${SERVER_BASE_URL}${document.fileUrl?.startsWith("/") ? "" : "/"}${document.fileUrl || document.filePath || ""}`
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold shrink-0"
+                  >
+                    Open Full PDF
+                  </a>
+                </div>
+                <div className="w-full min-h-[420px] sm:min-h-[700px] rounded-lg overflow-hidden border border-white/[0.08] bg-[#0E1015]">
+                  <iframe
+                    src={
+                      document.fileUrl?.startsWith("http")
+                        ? document.fileUrl
+                        : `${SERVER_BASE_URL}${document.fileUrl?.startsWith("/") ? "" : "/"}${document.fileUrl || document.filePath || ""}`
+                    }
+                    className="w-full h-[70dvh] sm:h-[85vh] border-none"
+                    title="PDF Viewer"
+                  />
+                </div>
               </div>
             )}
           </div>

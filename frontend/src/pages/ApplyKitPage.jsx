@@ -365,7 +365,7 @@ export const ApplyKitPage = () => {
               </CardDescription>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {!isEditingVault && (
                 <Button
                   variant="outline"
@@ -573,7 +573,7 @@ export const ApplyKitPage = () => {
                           key={q}
                           type="button"
                           onClick={() => setFormQuestion(q)}
-                          className={`px-2.5 py-1 rounded text-[11px] border transition-colors ${
+                          className={`px-2.5 py-1 rounded text-[11px] text-left border transition-colors ${
                             formQuestion === q
                               ? "bg-zinc-100 text-zinc-950 font-semibold border-zinc-100"
                               : "bg-[#08090C] text-zinc-400 border-white/[0.08] hover:text-zinc-200"
@@ -637,7 +637,7 @@ export const ApplyKitPage = () => {
                   </CardTitle>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {latestOutput.type === "hr_email" && (
                     <a
                       href={`mailto:?subject=${encodeURIComponent(
@@ -661,8 +661,8 @@ export const ApplyKitPage = () => {
 
               <CardContent className="space-y-3">
                 {latestOutput.subjectLine && (
-                  <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-2">
-                    <div className="text-xs text-zinc-200 truncate">
+                  <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs text-zinc-200 truncate min-w-0 flex-1">
                       <span className="text-zinc-500 font-mono mr-2">SUBJECT:</span>
                       <strong>{latestOutput.subjectLine}</strong>
                     </div>
@@ -671,6 +671,7 @@ export const ApplyKitPage = () => {
                       size="sm"
                       icon={copiedKey === "subj-out" ? Check : Copy}
                       onClick={() => handleCopy("subj-out", latestOutput.subjectLine)}
+                      className="shrink-0"
                     >
                       Copy Subject
                     </Button>
@@ -823,7 +824,7 @@ export const ApplyKitPage = () => {
                   </div>
 
                   <div className="p-3 rounded-lg bg-emerald-500/[0.05] border border-emerald-500/25 text-xs sm:text-sm text-zinc-100 flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="text-[10px] font-mono uppercase text-emerald-400 block mb-0.5">
                         Easy & Confident Reply:
                       </span>
@@ -834,6 +835,7 @@ export const ApplyKitPage = () => {
                       size="sm"
                       icon={copiedKey === step.id ? Check : Copy}
                       onClick={() => handleCopy(step.id, step.easyReply)}
+                      className="shrink-0"
                     />
                   </div>
 

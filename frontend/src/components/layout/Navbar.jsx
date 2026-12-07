@@ -197,7 +197,7 @@ export const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-[#0E1015]/90 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 text-zinc-100 font-sans shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+    <header className="sticky top-0 z-30 w-full bg-[#0E1015]/90 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2 md:gap-3 lg:gap-4 text-zinc-100 font-sans shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       {/* Brand Logo & Tag */}
       <Link
         to={user ? "/dashboard" : "/"}
@@ -285,11 +285,11 @@ export const Navbar = () => {
 
         {user ? (
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 text-xs font-mono text-zinc-300 bg-[#08090C] border border-white/[0.08] px-2.5 py-1 rounded-md">
+            <div className="flex items-center gap-2 text-xs font-mono text-zinc-300 bg-[#08090C] border border-white/[0.08] px-2 lg:px-2.5 py-1 rounded-md">
               <div className="w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center text-[10px] font-bold shrink-0">
                 {user.name ? user.name.charAt(0).toUpperCase() : "U"}
               </div>
-              <span className="truncate max-w-[110px]">{user.name}</span>
+              <span className="hidden lg:inline truncate max-w-[110px]">{user.name}</span>
             </div>
 
             <Button
@@ -314,12 +314,27 @@ export const Navbar = () => {
       </div>
 
       {/* Mobile Controls */}
-      <div className="flex md:hidden items-center gap-2">
+      <div className="flex md:hidden items-center gap-1.5 shrink-0">
+        {user && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Search}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              navigate("/library");
+            }}
+            title="Search Library"
+            aria-label="Search Library"
+          />
+        )}
+
         <Button
           variant="ghost"
           size="sm"
           icon={theme === "dark" ? Sun : Moon}
           onClick={toggleTheme}
+          aria-label="Toggle theme"
         />
 
         {user ? (
@@ -328,26 +343,38 @@ export const Navbar = () => {
             size="sm"
             icon={mobileMenuOpen ? X : Menu}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
           />
         ) : (
-          <Link to="/login">
-            <Button variant="primary" size="sm">Sign In</Button>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link to="/login">
+              <Button variant="ghost" size="sm">Sign In</Button>
+            </Link>
+            <Link to="/register" className="hidden xs:inline-flex">
+              <Button variant="primary" size="sm">Start</Button>
+            </Link>
+          </div>
         )}
       </div>
 
-      {/* Mobile Menu Overlay */}
+      {/* Mobile Menu Backdrop & Overlay */}
       {mobileMenuOpen && user && (
-        <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 max-h-[82vh] overflow-y-auto">
-          <div className="flex items-center gap-2.5 p-3 rounded-md bg-[#08090C] border border-white/[0.08]">
-            <div className="w-8 h-8 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center font-bold text-xs">
-              {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+        <>
+          <div
+            className="fixed inset-0 top-[53px] bg-black/60 backdrop-blur-[2px] z-40 md:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 max-h-[82dvh] overflow-y-auto">
+            <div className="flex items-center gap-2.5 p-3 rounded-md bg-[#08090C] border border-white/[0.08]">
+              <div className="w-8 h-8 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center font-bold text-xs shrink-0">
+                {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="text-xs font-semibold text-zinc-100 truncate">{user.name}</h4>
+                <p className="text-[11px] font-mono text-zinc-400 truncate">{user.email}</p>
+              </div>
             </div>
-            <div>
-              <h4 className="text-xs font-semibold text-zinc-100">{user.name}</h4>
-              <p className="text-[11px] font-mono text-zinc-400 truncate">{user.email}</p>
-            </div>
-          </div>
 
           <div className="space-y-1">
             <Link
@@ -438,13 +465,14 @@ export const Navbar = () => {
               variant="danger"
               size="sm"
               icon={LogOut}
-              className="w-full"
+              className="w-full min-h-[42px]"
               onClick={handleLogout}
             >
               Logout Account
             </Button>
           </div>
         </div>
+        </>
       )}
     </header>
   );

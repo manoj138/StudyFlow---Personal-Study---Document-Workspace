@@ -285,7 +285,7 @@ export const LibraryPage = () => {
         title="Document Library"
         description="Technical PDFs, documentation, and interactive study modules synchronized with your interview prep."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -314,7 +314,7 @@ export const LibraryPage = () => {
           onChange={setLibraryCategory}
         />
 
-        <div className="flex flex-col sm:flex-row items-center gap-2.5 flex-1 lg:flex-initial justify-end">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:flex-initial justify-end">
           <div className="w-full sm:w-64">
             <SearchInput
               value={search}
@@ -325,37 +325,39 @@ export const LibraryPage = () => {
             />
           </div>
 
-          <div className="w-full sm:w-44">
-            <Select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-            >
-              <option value="">All Subjects</option>
-              {subjects.map((subj) => (
-                <option key={subj._id} value={subj._id}>
-                  {subj.name}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex-1 sm:w-44">
+              <Select
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(e.target.value)}
+              >
+                <option value="">All Subjects</option>
+                {subjects.map((subj) => (
+                  <option key={subj._id} value={subj._id}>
+                    {subj.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-          <div className="hidden sm:flex items-center bg-zinc-900 p-0.5 rounded-md border border-zinc-800">
-            <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
-              size="sm"
-              icon={LayoutGrid}
-              onClick={() => setViewMode("grid")}
-              className="h-7 w-7 p-0"
-              title="Grid View"
-            />
-            <Button
-              variant={viewMode === "list" ? "secondary" : "ghost"}
-              size="sm"
-              icon={List}
-              onClick={() => setViewMode("list")}
-              className="h-7 w-7 p-0"
-              title="List View"
-            />
+            <div className="flex items-center bg-zinc-900 p-0.5 rounded-md border border-zinc-800 shrink-0">
+              <Button
+                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                size="sm"
+                icon={LayoutGrid}
+                onClick={() => setViewMode("grid")}
+                className="h-8 w-8 sm:h-7 sm:w-7 p-0"
+                title="Grid View"
+              />
+              <Button
+                variant={viewMode === "list" ? "secondary" : "ghost"}
+                size="sm"
+                icon={List}
+                onClick={() => setViewMode("list")}
+                className="h-8 w-8 sm:h-7 sm:w-7 p-0"
+                title="List View"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -446,20 +448,20 @@ export const LibraryPage = () => {
                 onClick={() => navigate(`/document/${doc._id}`)}
                 className="p-3.5 hover:bg-zinc-850/50 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-8 h-8 rounded-md bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0 text-zinc-400">
                     <FileText size={15} />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[11px] font-mono text-zinc-400">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                      <span className="text-[11px] font-mono text-zinc-400 truncate">
                         {doc.subjectId?.name || "General"}
                       </span>
                       <Badge variant={formatBadge.variant} size="sm">
                         .{formatBadge.label}
                       </Badge>
                     </div>
-                    <h4 className="text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors">
+                    <h4 className="text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors break-words">
                       {doc.title}
                     </h4>
                   </div>
@@ -574,7 +576,7 @@ export const LibraryPage = () => {
               </div>
             )}
 
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-zinc-800">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-800">
               <Button
                 variant="outline"
                 size="sm"
@@ -638,7 +640,7 @@ export const LibraryPage = () => {
               onChange={(e) => setYtCustomTitle(e.target.value)}
             />
 
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-zinc-800">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-800">
               <Button
                 variant="outline"
                 size="sm"

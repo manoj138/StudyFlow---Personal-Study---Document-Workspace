@@ -87,18 +87,18 @@ export const CodeBlock = ({ initialCode = "", language = "javascript", title = "
   const lines = code.split("\n");
 
   return (
-    <div className="my-5 rounded-lg border border-white/[0.08] bg-[#0E1015] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_8px_24px_-4px_rgba(0,0,0,0.7)] overflow-hidden font-mono text-xs">
+    <div className="my-5 min-w-0 w-full max-w-full rounded-lg border border-white/[0.08] bg-[#0E1015] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_8px_24px_-4px_rgba(0,0,0,0.7)] overflow-hidden font-mono text-xs">
       {/* MacOS Terminal Window Bar */}
-      <div className="flex flex-wrap items-center justify-between px-3.5 py-2.5 bg-[#08090C] border-b border-white/[0.06] gap-2">
+      <div className="flex flex-wrap items-center justify-between px-3 sm:px-3.5 py-2 sm:py-2.5 bg-[#08090C] border-b border-white/[0.06] gap-2">
         {/* Left: Window Controls + Language Selector */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div className="hidden xs:flex items-center gap-1.5 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56] opacity-80" />
             <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] opacity-80" />
             <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f] opacity-80" />
           </div>
 
-          <div className="flex items-center gap-1.5 pl-2 border-l border-white/[0.08] text-zinc-300">
+          <div className="flex items-center gap-1.5 xs:pl-2 xs:border-l border-white/[0.08] text-zinc-300">
             <select
               value={activeLang}
               onChange={(e) => setActiveLang(e.target.value)}
@@ -149,7 +149,7 @@ export const CodeBlock = ({ initialCode = "", language = "javascript", title = "
             title="Copy Code"
           >
             {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-            <span>{copied ? "Copied" : "Copy"}</span>
+            <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
           </button>
 
           <button
@@ -161,7 +161,7 @@ export const CodeBlock = ({ initialCode = "", language = "javascript", title = "
             title="Toggle Edit Mode"
           >
             <Edit3 size={12} />
-            <span>{isEditing ? "Editing" : "Edit"}</span>
+            <span className="hidden sm:inline">{isEditing ? "Editing" : "Edit"}</span>
           </button>
 
           {code !== initialCode && (
@@ -172,7 +172,7 @@ export const CodeBlock = ({ initialCode = "", language = "javascript", title = "
               title="Reset Code"
             >
               <RotateCcw size={12} />
-              <span>Reset</span>
+              <span className="hidden sm:inline">Reset</span>
             </button>
           )}
 
@@ -201,16 +201,16 @@ export const CodeBlock = ({ initialCode = "", language = "javascript", title = "
           />
         </div>
       ) : (
-        <div className="flex font-mono text-xs p-3.5 overflow-x-auto leading-relaxed relative">
+        <div className="flex font-mono text-xs p-2.5 sm:p-3.5 overflow-x-auto leading-relaxed relative">
           {/* Line Numbers */}
-          <div className="select-none text-zinc-600 text-right pr-3.5 border-r border-white/[0.06] shrink-0 font-mono text-[11px]">
+          <div className="select-none text-zinc-600 text-right pr-2.5 sm:pr-3.5 border-r border-white/[0.06] shrink-0 font-mono text-[11px]">
             {lines.map((_, i) => (
               <div key={i} className="leading-6">{i + 1}</div>
             ))}
           </div>
 
           {/* Code Text Area or Syntax Formatted */}
-          <div className="pl-3.5 flex-1 overflow-x-auto min-w-0">
+          <div className="pl-2.5 sm:pl-3.5 flex-1 overflow-x-auto min-w-0">
             {isEditing ? (
               <textarea
                 rows={Math.max(3, lines.length)}

@@ -44,9 +44,9 @@ export const Button = ({
   };
 
   const sizes = {
-    sm: "h-8 px-2.5 text-xs gap-1.5",
-    md: "h-9 px-3.5 text-xs gap-2",
-    lg: "h-10 px-4 text-sm gap-2"
+    sm: "min-h-[34px] sm:min-h-[32px] h-auto px-2.5 py-1.5 text-xs gap-1.5",
+    md: "min-h-[38px] sm:min-h-[36px] h-auto px-3.5 py-1.5 text-xs gap-2",
+    lg: "min-h-[42px] sm:min-h-[40px] h-auto px-4 py-2 text-sm gap-2"
   };
 
   return (
@@ -63,7 +63,7 @@ export const Button = ({
         <Icon className="shrink-0" size={size === "sm" ? 13 : 15} />
       ) : null}
       <span>{children}</span>
-      {shortcut && <Kbd className="ml-1.5">{shortcut}</Kbd>}
+      {shortcut && <Kbd className="ml-1.5 hidden sm:inline-flex">{shortcut}</Kbd>}
     </button>
   );
 };

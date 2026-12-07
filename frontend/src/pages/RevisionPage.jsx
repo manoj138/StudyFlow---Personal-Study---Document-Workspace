@@ -90,7 +90,7 @@ export const RevisionPage = () => {
         title="Revision Center"
         description="Spaced repetition schedules questions based on your recall accuracy. Daily review builds permanent technical memory for senior interviews."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <div className="bg-zinc-900 px-3 py-1.5 rounded-md border border-zinc-800 text-center min-w-[80px]">
               <span className="text-[10px] uppercase font-mono text-zinc-500 block">Due Today</span>
               <span className="text-base font-bold text-amber-400 font-mono leading-none">
@@ -146,7 +146,7 @@ export const RevisionPage = () => {
                 onClick={() => navigate(`/interview/${q.setId}`)}
                 className="space-y-3 flex flex-col justify-between"
               >
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
                   <Badge variant="accent" size="sm">
                     {q.category || "MERN"}
                   </Badge>
@@ -166,11 +166,11 @@ export const RevisionPage = () => {
                   )}
                 </CardContent>
 
-                <CardFooter className="pt-2 text-xs text-zinc-400 flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-zinc-500 truncate max-w-[150px]">
+                <CardFooter className="pt-2 text-xs text-zinc-400 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] text-zinc-500 truncate min-w-0 flex-1">
                     {q.setTitle}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-300">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-300 shrink-0">
                     Practice <ChevronRight size={13} />
                   </span>
                 </CardFooter>
@@ -207,7 +207,7 @@ export const RevisionPage = () => {
                 onClick={() => navigate(`/document/${doc._id}`)}
                 className="space-y-3 flex flex-col justify-between"
               >
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
                   <Badge variant="neutral" size="sm">
                     {doc.subjectId?.name || "General"}
                   </Badge>

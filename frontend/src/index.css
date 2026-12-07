@@ -5,6 +5,12 @@
 @tailwind utilities;
 
 /* Luxury Ambient Background Pattern */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   background-color: #08090C;
   color: #F4F4F6;
@@ -21,6 +27,21 @@ body {
     radial-gradient(900px circle at 85% 30%, rgba(16, 185, 129, 0.02) 0%, transparent 60%),
     radial-gradient(700px circle at 15% 70%, rgba(245, 158, 11, 0.02) 0%, transparent 60%);
   background-attachment: fixed;
+}
+
+@media (max-width: 768px) {
+  .bg-luxury-mesh {
+    background-attachment: scroll;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Luxury Specular Surface Utilities */
@@ -89,9 +110,19 @@ code.studyflow-inline-code,
 }
 
 /* Rich Dark Study Reader Typography */
+.prose {
+  overflow-wrap: anywhere;
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
 .prose h1 {
   color: #f4f4f5 !important;
-  font-size: 1.75rem !important;
+  font-size: clamp(1.35rem, 3vw, 1.75rem) !important;
   font-weight: 700 !important;
   letter-spacing: -0.025em !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -102,7 +133,7 @@ code.studyflow-inline-code,
 
 .prose h2 {
   color: #e4e4e7 !important;
-  font-size: 1.35rem !important;
+  font-size: clamp(1.15rem, 2.2vw, 1.35rem) !important;
   font-weight: 600 !important;
   letter-spacing: -0.015em !important;
   margin-top: 1.75rem !important;
@@ -111,7 +142,7 @@ code.studyflow-inline-code,
 
 .prose h3 {
   color: #c7d2fe !important;
-  font-size: 1.125rem !important;
+  font-size: clamp(1rem, 1.8vw, 1.125rem) !important;
   font-weight: 600 !important;
   margin-top: 1.25rem !important;
   margin-bottom: 0.5rem !important;
@@ -120,7 +151,7 @@ code.studyflow-inline-code,
 .prose p {
   color: #d4d4d8 !important;
   line-height: 1.75 !important;
-  font-size: 0.9375rem !important;
+  font-size: 0.95em;
   margin-bottom: 1rem !important;
 }
 
@@ -151,11 +182,14 @@ code.studyflow-inline-code,
 }
 
 .prose table {
+  display: block !important;
   width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
   border-collapse: collapse !important;
   margin: 1.5rem 0 !important;
   border-radius: 0.5rem !important;
-  overflow: hidden !important;
 }
 
 .prose th {
@@ -233,12 +267,16 @@ code.studyflow-inline-code,
     display: none !important;
   }
 
-  .ats-print-container {
+  .ats-print-container,
+  .ats-scale-outer,
+  .ats-scale-inner {
     display: block !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
+    height: auto !important;
     max-width: none !important;
+    transform: none !important;
   }
 
   .ats-resume-sheet {

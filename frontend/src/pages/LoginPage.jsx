@@ -47,7 +47,7 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
+    <div className="min-h-[calc(100dvh-57px)] bg-[#08090C] text-zinc-100 flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
       <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -102,8 +102,12 @@ export const LoginPage = () => {
         </div>
 
         {/* Right Side: Login Form */}
-        <div className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        <div className="p-5 sm:p-8 flex flex-col justify-between space-y-6">
           <div className="space-y-1">
+            <div className="flex md:hidden items-center gap-2 pb-2">
+              <img src="/logo.png" alt="StudyFlow Logo" className="w-5 h-5 object-contain" />
+              <Badge variant="accent" size="sm">StudyFlow Cockpit</Badge>
+            </div>
             <h2 className="text-lg font-bold text-zinc-100 tracking-tight">
               Sign In
             </h2>

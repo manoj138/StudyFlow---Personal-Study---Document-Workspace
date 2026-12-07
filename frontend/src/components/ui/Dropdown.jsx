@@ -35,7 +35,7 @@ export const Dropdown = ({
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className={`absolute z-50 mt-1 min-w-[160px] rounded-md border border-white/[0.12] bg-[#141720] p-1 text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_12px_28px_-6px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-100 ${alignStyles} ${className}`}
+          className={`absolute z-50 mt-1 min-w-[160px] max-w-[calc(100vw-2rem)] rounded-md border border-white/[0.12] bg-[#141720] p-1 text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_12px_28px_-6px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-100 ${alignStyles} ${className}`}
         >
           {children}
         </div>

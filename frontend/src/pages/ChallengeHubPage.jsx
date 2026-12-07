@@ -92,7 +92,7 @@ export const ChallengeHubPage = () => {
   return (
     <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
       {/* Hero Header */}
-      <div className="relative rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-[#12141D] via-[#0E1017] to-[#161226] border border-white/[0.1] shadow-2xl overflow-hidden">
+      <div className="relative rounded-2xl sm:rounded-3xl p-4 sm:p-8 bg-gradient-to-br from-[#12141D] via-[#0E1017] to-[#161226] border border-white/[0.1] shadow-2xl overflow-hidden">
         {/* Glow ambient spots */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -132,39 +132,39 @@ export const ChallengeHubPage = () => {
         </div>
 
         {/* Stats Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/[0.08]">
-          <div className="bg-black/30 rounded-2xl p-4 border border-white/[0.06]">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-1">
-              <span>Active Roadmaps</span>
-              <BookOpen size={14} className="text-indigo-400" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-white/[0.08]">
+          <div className="bg-black/30 rounded-2xl p-3 sm:p-4 border border-white/[0.06]">
+            <div className="flex items-center justify-between text-zinc-400 text-[11px] sm:text-xs mb-1 gap-1">
+              <span className="truncate">Active Roadmaps</span>
+              <BookOpen size={14} className="text-indigo-400 shrink-0" />
             </div>
-            <p className="text-2xl font-black text-white">{totalChallenges}</p>
+            <p className="text-xl sm:text-2xl font-black text-white">{totalChallenges}</p>
           </div>
 
-          <div className="bg-black/30 rounded-2xl p-4 border border-white/[0.06]">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-1">
-              <span>Completed Tasks</span>
-              <CheckCircle2 size={14} className="text-emerald-400" />
+          <div className="bg-black/30 rounded-2xl p-3 sm:p-4 border border-white/[0.06]">
+            <div className="flex items-center justify-between text-zinc-400 text-[11px] sm:text-xs mb-1 gap-1">
+              <span className="truncate">Completed Tasks</span>
+              <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
             </div>
-            <p className="text-2xl font-black text-emerald-400">
+            <p className="text-xl sm:text-2xl font-black text-emerald-400">
               {completedTasks} <span className="text-xs text-zinc-500 font-normal">/ {totalTasks}</span>
             </p>
           </div>
 
-          <div className="bg-black/30 rounded-2xl p-4 border border-white/[0.06]">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-1">
-              <span>Completed Challenges</span>
-              <Trophy size={14} className="text-amber-400" />
+          <div className="bg-black/30 rounded-2xl p-3 sm:p-4 border border-white/[0.06]">
+            <div className="flex items-center justify-between text-zinc-400 text-[11px] sm:text-xs mb-1 gap-1">
+              <span className="truncate">Completed</span>
+              <Trophy size={14} className="text-amber-400 shrink-0" />
             </div>
-            <p className="text-2xl font-black text-amber-400">{completedChallenges}</p>
+            <p className="text-xl sm:text-2xl font-black text-amber-400">{completedChallenges}</p>
           </div>
 
-          <div className="bg-black/30 rounded-2xl p-4 border border-white/[0.06]">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-1">
-              <span>Streak & Consistency</span>
-              <Flame size={14} className="text-rose-400" />
+          <div className="bg-black/30 rounded-2xl p-3 sm:p-4 border border-white/[0.06]">
+            <div className="flex items-center justify-between text-zinc-400 text-[11px] sm:text-xs mb-1 gap-1">
+              <span className="truncate">Consistency</span>
+              <Flame size={14} className="text-rose-400 shrink-0" />
             </div>
-            <p className="text-2xl font-black text-rose-400">
+            <p className="text-xl sm:text-2xl font-black text-rose-400">
               Active <span className="text-xs text-zinc-500 font-normal">🔥</span>
             </p>
           </div>
@@ -201,7 +201,7 @@ export const ChallengeHubPage = () => {
               Create your first study challenge using AI, or click below to load the complete 30-Day Developer Roadmap from your image!
             </p>
           </div>
-          <div className="flex items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               onClick={handleSeedTemplate}
               className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-xs font-semibold text-zinc-200 border border-white/[0.12] transition-colors"
@@ -238,7 +238,7 @@ export const ChallengeHubPage = () => {
                     </span>
                     <button
                       onClick={(e) => handleDelete(e, item._id)}
-                      className="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-rose-400 p-1 rounded-md transition-opacity"
+                      className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-zinc-500 hover:text-rose-400 p-1 rounded-md transition-opacity shrink-0"
                       title="Delete Challenge"
                     >
                       <Trash2 size={14} />

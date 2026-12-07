@@ -330,7 +330,7 @@ export const InterviewHubPage = () => {
               onClick={() => navigate(`/interview/${s._id}`)}
               className="space-y-3 flex flex-col justify-between"
             >
-              <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
                 <Badge variant="neutral" size="sm">
                   {s.topic || "General"}
                 </Badge>
@@ -429,7 +429,7 @@ export const InterviewHubPage = () => {
                 <button
                   type="button"
                   onClick={() => setCreateTab("upload")}
-                  className={`py-1.5 rounded-[4px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`py-1.5 px-1 rounded-[4px] font-medium transition-colors cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
                     createTab === "upload"
                       ? "bg-zinc-800 text-zinc-100 shadow-sm border border-zinc-700/60"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -441,7 +441,7 @@ export const InterviewHubPage = () => {
                 <button
                   type="button"
                   onClick={() => setCreateTab("text")}
-                  className={`py-1.5 rounded-[4px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`py-1.5 px-1 rounded-[4px] font-medium transition-colors cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
                     createTab === "text"
                       ? "bg-zinc-800 text-zinc-100 shadow-sm border border-zinc-700/60"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -453,7 +453,7 @@ export const InterviewHubPage = () => {
                 <button
                   type="button"
                   onClick={() => setCreateTab("library")}
-                  className={`py-1.5 rounded-[4px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`py-1.5 px-1 rounded-[4px] font-medium transition-colors cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
                     createTab === "library"
                       ? "bg-zinc-800 text-zinc-100 shadow-sm border border-zinc-700/60"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -522,8 +522,8 @@ export const InterviewHubPage = () => {
 
                       {selectedFile ? (
                         <div className="text-center space-y-1">
-                          <div className="flex items-center justify-center gap-2">
-                            <span className="text-xs font-bold text-zinc-100 line-clamp-1 max-w-[280px]">
+                          <div className="flex items-center justify-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-zinc-100 line-clamp-1 max-w-full break-all">
                               {selectedFile.name}
                             </span>
                             <span className="px-1.5 py-0.2 rounded text-[10px] font-mono uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
@@ -598,11 +598,12 @@ export const InterviewHubPage = () => {
                   </div>
                 )}
 
-                <div className="pt-3 flex items-center justify-end gap-2 border-t border-zinc-800">
+                <div className="pt-3 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 border-t border-zinc-800">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setIsCreateOpen(false)}
+                    className="w-full sm:w-auto"
                   >
                     Cancel
                   </Button>
@@ -611,6 +612,7 @@ export const InterviewHubPage = () => {
                     variant="indigo"
                     size="sm"
                     loading={submitting}
+                    className="w-full sm:w-auto"
                   >
                     Generate Interview Set
                   </Button>

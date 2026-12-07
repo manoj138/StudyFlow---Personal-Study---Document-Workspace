@@ -7,7 +7,7 @@ export const DocumentScannerLoader = ({
   fullScreen = true
 }) => {
   const containerClasses = fullScreen
-    ? "min-h-screen bg-[#08090C] text-zinc-100 flex flex-col items-center justify-center p-6 selection:bg-indigo-500/30 transition-colors duration-200 relative z-30"
+    ? "min-h-[100dvh] bg-[#08090C] text-zinc-100 flex flex-col items-center justify-center p-6 selection:bg-indigo-500/30 transition-colors duration-200 relative z-30 overflow-hidden"
     : "py-12 px-6 bg-[#0E1015]/60 border border-dashed border-white/[0.1] rounded-2xl text-zinc-100 flex flex-col items-center justify-center text-center transition-colors duration-200 relative overflow-hidden";
 
   return (

@@ -470,7 +470,7 @@ export const SelfIntroPage = () => {
                   <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
                     Experience Level
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-1 xs:grid-cols-3 gap-1.5">
                     {[
                       { id: "fresher", label: "Fresher" },
                       { id: "junior", label: "Junior (0-2y)" },
@@ -762,7 +762,7 @@ export const SelfIntroPage = () => {
 
                   {/* Mic Fluency & Speed Coach */}
                   <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <CardTitle className="flex items-center gap-2">
                           <Gauge size={16} className="text-emerald-400" />
@@ -851,8 +851,8 @@ export const SelfIntroPage = () => {
                 <div className="space-y-4">
                   {(activeIntro.projectPitches || []).map((proj, idx) => (
                     <Card key={idx}>
-                      <CardHeader className="flex flex-row items-center justify-between gap-2">
-                        <div>
+                      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
                           <CardTitle>{proj.name}</CardTitle>
                           <div className="flex flex-wrap gap-1.5 mt-2">
                             {(proj.techStack || []).map((tech, tIdx) => (
@@ -926,8 +926,8 @@ export const SelfIntroPage = () => {
                     return (
                       <Card key={idx}>
                         <CardContent className="pt-4 space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="space-y-1.5">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="space-y-1.5 min-w-0 flex-1">
                               <div className="flex items-center gap-2">
                                 <Badge variant="accent" size="sm">
                                   Q{idx + 1}
@@ -1031,7 +1031,7 @@ export const SelfIntroPage = () => {
 
                   {latestJdMatch && (
                     <Card>
-                      <CardHeader className="flex flex-row items-center justify-between">
+                      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                         <div>
                           <CardTitle>{latestJdMatch.jobTitle}</CardTitle>
                           <CardDescription>JD Compatibility Breakdown</CardDescription>
@@ -1083,7 +1083,7 @@ export const SelfIntroPage = () => {
                         </div>
 
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-mono uppercase text-indigo-400">
                               Tailored Self-Intro for This Job
                             </span>
@@ -1119,7 +1119,7 @@ export const SelfIntroPage = () => {
               {/* TAB 5: ATS RESUME AUDIT */}
               {activeTab === "ats" && (
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                     <div>
                       <CardTitle>Resume Health & ATS Audit</CardTitle>
                       <CardDescription>
@@ -1189,7 +1189,7 @@ export const SelfIntroPage = () => {
                     }
                   ].map((item) => (
                     <Card key={item.key}>
-                      <CardHeader className="flex flex-row items-center justify-between pb-2">
+                      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
                         <CardTitle className="text-xs font-mono uppercase text-zinc-300 flex items-center gap-2">
                           <Send size={13} className="text-indigo-400" />
                           <span>{item.title}</span>

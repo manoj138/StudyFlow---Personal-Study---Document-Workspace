@@ -39,7 +39,7 @@ export const DocumentCard = ({
       onClick={() => onOpen(doc._id)}
       className={`space-y-3 flex flex-col justify-between ${className}`}
     >
-      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+      <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
         <Badge variant="neutral" size="sm">
           {doc.subjectId?.name || "General"}
         </Badge>

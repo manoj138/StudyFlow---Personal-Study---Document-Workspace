@@ -56,7 +56,7 @@ export const Input = ({
       <input
         type={type}
         disabled={disabled}
-        className={`w-full h-9 px-3 text-xs sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border transition-colors duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`w-full h-10 sm:h-9 px-3 text-base sm:text-sm bg-[#08090C] text-zinc-100 placeholder-zinc-500 rounded-md border transition-colors duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
           Icon ? "pl-9" : ""
         } ${suffix ? "pr-9" : ""} ${
           mono ? "font-mono" : "font-sans"

@@ -16,12 +16,12 @@ export const MetricCard = ({
   return (
     <div
       onClick={onClick}
-      className={`rounded-lg specular-card-interactive p-4 text-zinc-100 flex flex-col justify-between gap-3 ${
+      className={`min-w-0 rounded-lg specular-card-interactive p-3 sm:p-4 text-zinc-100 flex flex-col justify-between gap-2.5 sm:gap-3 ${
         onClick ? "cursor-pointer" : ""
       } ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
+        <span className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400 truncate">
           {label}
         </span>
         {Icon && (
@@ -31,14 +31,14 @@ export const MetricCard = ({
         )}
       </div>
 
-      <div className="space-y-1">
-        <div className="text-2xl font-mono font-bold text-zinc-100 tracking-tight leading-none tabular-nums">
+      <div className="space-y-1 min-w-0">
+        <div className="text-lg sm:text-2xl font-mono font-bold text-zinc-100 tracking-tight leading-none tabular-nums truncate">
           {value}
         </div>
         {(subtext || trend) && (
-          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
-            {trend && <span className="font-semibold text-zinc-300">{trend}</span>}
-            {subtext && <span>{subtext}</span>}
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-mono text-zinc-400 truncate">
+            {trend && <span className="font-semibold text-zinc-300 shrink-0">{trend}</span>}
+            {subtext && <span className="truncate">{subtext}</span>}
           </div>
         )}
       </div>

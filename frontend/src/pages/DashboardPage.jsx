@@ -252,7 +252,7 @@ export const DashboardPage = () => {
       />
 
       {/* 4 Live Workspace Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <MetricCard
           label="Technical Mastery"
           value={`${sprintData?.stats?.masteredCount || 0} / ${sprintData?.stats?.totalQuestions || 250}`}
@@ -349,7 +349,7 @@ export const DashboardPage = () => {
 
       {/* Today's 20-Min Career Routine */}
       <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+        <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold">Today&apos;s Career Routine</CardTitle>
             <CardDescription>Four quick daily steps across speaking, coding, roadmap & confidence</CardDescription>
@@ -451,7 +451,7 @@ export const DashboardPage = () => {
         <Card className="border-indigo-500/20 bg-[#0E1015]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="warning" size="sm">
                   Daily Active Recall Sprint
                 </Badge>
@@ -511,11 +511,11 @@ export const DashboardPage = () => {
       )}
 
       {/* 3-Column Lower Section: Roadmap + Activity | Continue & Docs | Self-Intro & Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
         {/* Col 1: Active Roadmap Progress + Weekly Activity (4 cols) */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="md:col-span-1 lg:col-span-4 space-y-4">
           <Card>
-            <CardHeader className="pb-2.5 flex flex-row items-center justify-between">
+            <CardHeader className="pb-2.5 flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <CalendarCheck size={15} className="text-amber-400" />
@@ -576,7 +576,7 @@ export const DashboardPage = () => {
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <BarChart2 size={15} className="text-zinc-400" />
@@ -588,10 +588,10 @@ export const DashboardPage = () => {
             </CardHeader>
 
             <CardContent>
-              <div className="flex items-end justify-between gap-2 pt-2 h-36">
+              <div className="flex items-end justify-between gap-1.5 sm:gap-2 pt-2 h-36">
                 {dynamicWeekDays.map((w, i) => (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                    <span className="text-[10px] font-mono text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group min-w-0">
+                    <span className="text-[10px] font-mono text-zinc-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       {w.hours}
                     </span>
                     <div className="w-full bg-zinc-900 rounded-sm overflow-hidden h-24 flex flex-col justify-end p-0.5 border border-zinc-800">
@@ -609,8 +609,8 @@ export const DashboardPage = () => {
         </div>
 
         {/* Col 2: Continue Reading + Recent Documents (4 cols) */}
-        <Card className="lg:col-span-4 flex flex-col justify-between">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <Card className="md:col-span-1 lg:col-span-4 flex flex-col justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <FileText size={15} className="text-zinc-400" />
@@ -695,9 +695,9 @@ export const DashboardPage = () => {
         </Card>
 
         {/* Col 3: Self-Intro Snapshot & Workspace Shortcuts (4 cols) */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="md:col-span-2 lg:col-span-4 space-y-4">
           <Card>
-            <CardHeader className="pb-2.5 flex flex-row items-center justify-between">
+            <CardHeader className="pb-2.5 flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <FileText size={15} className="text-emerald-400" />
@@ -721,12 +721,12 @@ export const DashboardPage = () => {
                         "Open Self-Intro Studio to practice your 30s & 60s pitch."}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       icon={copiedKey === "intro" ? Check : Copy}
-                      className="flex-1"
+                      className="flex-1 min-w-[120px]"
                       onClick={() =>
                         handleCopyQuick(
                           "intro",
@@ -833,7 +833,7 @@ export const DashboardPage = () => {
             <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-2">
               Color Accent
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {colorPresets.map((c) => (
                 <button
                   type="button"

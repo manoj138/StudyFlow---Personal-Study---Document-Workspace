@@ -208,22 +208,22 @@ export const ChallengeViewPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           {/* Quick Search */}
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-initial">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter tasks..."
-              className="bg-[#12141C] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 w-36 sm:w-48"
+              className="bg-[#12141C] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 w-full sm:w-48"
             />
           </div>
 
           <button
             onClick={handleShare}
-            className="p-2 rounded-xl bg-[#12141C] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 transition-colors text-xs flex items-center gap-1.5"
+            className="p-2 rounded-xl bg-[#12141C] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 transition-colors text-xs flex items-center gap-1.5 shrink-0"
             title="Copy Link"
           >
             <Share2 size={14} />
@@ -232,11 +232,11 @@ export const ChallengeViewPage = () => {
 
           <button
             onClick={handlePrint}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all"
+            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all shrink-0"
             title="Print or Save as PDF Poster"
           >
             <Printer size={14} />
-            <span>Print / PDF</span>
+            <span className="hidden xs:inline">Print / PDF</span>
           </button>
         </div>
       </div>
@@ -279,8 +279,8 @@ export const ChallengeViewPage = () => {
             )}
 
             {/* Target Badge */}
-            <div className="mt-2.5 inline-block">
-              <span className="px-4 py-1 rounded-full text-xs font-black tracking-wider uppercase bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 border border-white/20">
+            <div className="mt-2.5 inline-block max-w-full">
+              <span className="inline-block max-w-full px-3.5 sm:px-4 py-1 rounded-full text-[11px] sm:text-xs font-black tracking-wider uppercase bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 border border-white/20 leading-snug">
                 {challenge.badgeText || `${challenge.durationDays} Days • Focused Study • Real Projects`}
               </span>
             </div>
@@ -368,7 +368,7 @@ export const ChallengeViewPage = () => {
         {/* -------------------------------------------------------------------
             3. DAY-WISE TASK CARDS GRID (5 COLUMNS LIKE IN THE IMAGE)
            ------------------------------------------------------------------- */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-4">
           {filteredDays.map((day) => {
             const isCompleted = day.isDayCompleted;
             const completedCount = day.subTasks.filter((t) => t.completed).length;
@@ -418,7 +418,7 @@ export const ChallengeViewPage = () => {
                         <div
                           key={taskId}
                           onClick={() => handleToggleTask(day.dayNumber, taskId, task.completed)}
-                          className={`flex items-start gap-2 cursor-pointer p-1 rounded-md transition-colors select-none ${
+                          className={`flex items-start gap-2 cursor-pointer p-1.5 sm:p-1 rounded-md transition-colors select-none ${
                             task.completed
                               ? "text-zinc-500 line-through bg-white/[0.01]"
                               : "text-zinc-200 hover:text-white hover:bg-white/[0.04]"
@@ -472,12 +472,12 @@ export const ChallengeViewPage = () => {
               {(challenge.dailySchedule || []).map((item, idx) => (
                 <div
                   key={idx}
-                  className="flex items-start justify-between gap-2 p-1.5 rounded-lg bg-black/30 border border-white/[0.04]"
+                  className="flex flex-col xs:flex-row xs:items-start justify-between gap-1 xs:gap-2 p-2 sm:p-1.5 rounded-lg bg-black/30 border border-white/[0.04]"
                 >
                   <span className="text-amber-400 font-bold shrink-0">
                     {item.timeSlot}
                   </span>
-                  <span className="text-zinc-300 text-right">
+                  <span className="text-zinc-300 text-left xs:text-right">
                     {item.activity}
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export const ChallengeViewPage = () => {
             5. MOTIVATIONAL FOOTER BANNER (PERSONALIZED FOR MANOJ!)
            ------------------------------------------------------------------- */}
         <div className="rounded-2xl bg-gradient-to-r from-indigo-900/60 via-purple-900/70 to-indigo-900/60 border border-indigo-400/30 p-3 sm:p-4 text-center shadow-lg shadow-indigo-500/10">
-          <p className="text-xs sm:text-sm md:text-base font-black tracking-wide text-amber-300 flex items-center justify-center gap-2">
+          <p className="text-xs sm:text-sm md:text-base font-black tracking-wide text-amber-300 flex flex-wrap items-center justify-center gap-2">
             <span>⭐</span>
             <span>{challenge.motivationalQuote}</span>
           </p>

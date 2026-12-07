@@ -28,10 +28,10 @@ export const Badge = ({
 
   return (
     <span
-      className={`inline-flex items-center font-mono font-medium rounded-md border tracking-wide uppercase select-none ${variants[variant] || variants.neutral} ${sizes[size] || sizes.md} ${className}`}
+      className={`inline-flex items-center max-w-full font-mono font-medium rounded-md border tracking-wide uppercase select-none whitespace-nowrap ${variants[variant] || variants.neutral} ${sizes[size] || sizes.md} ${className}`}
     >
       {Icon && <Icon size={size === "sm" ? 10 : 12} className="shrink-0" />}
-      <span>{children}</span>
+      <span className="truncate">{children}</span>
     </span>
   );
 };

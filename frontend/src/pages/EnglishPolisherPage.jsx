@@ -230,7 +230,7 @@ export const EnglishPolisherPage = () => {
       />
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <MetricCard
           label="Speaking Streak"
           value={`${streakDays} Day${streakDays === 1 ? "" : "s"}`}
@@ -248,6 +248,7 @@ export const EnglishPolisherPage = () => {
           value={dailyTopic?.category || "Tech"}
           subtext="Interview Spoken Prep"
           icon={MessageSquare}
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 
@@ -405,6 +406,7 @@ export const EnglishPolisherPage = () => {
                 size="sm"
                 icon={isListening && activeMicTarget === "input" ? MicOff : Mic}
                 onClick={() => handleToggleMic("input")}
+                className="w-full sm:w-auto"
               >
                 {isListening && activeMicTarget === "input"
                   ? "Stop Recording"
@@ -417,6 +419,7 @@ export const EnglishPolisherPage = () => {
                 size="sm"
                 icon={Sparkles}
                 disabled={polishing}
+                className="w-full sm:w-auto"
               >
                 {polishing ? "Polishing..." : "Polish My English"}
               </Button>
@@ -620,7 +623,7 @@ export const EnglishPolisherPage = () => {
                 className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
                     <Badge variant="neutral" size="sm">
                       {item.topic || "General"}
                     </Badge>
