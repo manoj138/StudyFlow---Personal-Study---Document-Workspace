@@ -1,5 +1,7 @@
 import fs from "fs";
 import express from "express";
+import mongoose from "mongoose";
+import { connectDB } from "./config/db.js";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -63,7 +65,23 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // API Health Check
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", message: "StudyFlow Backend API active and healthy", timestamp: new Date() });
+  res.json({
+    status: "ok",
+    dbState: mongoose.connection.readyState,
+    message: "StudyFlow Backend API active and healthy",
+    timestamp: new Date()
+  });
+});
+
+// Ensure database is connected before handling API requests (prevents 10s Mongoose buffering timeouts)
+app.use("/api", async (req, res, next) => {
+  if (mongoose.connection.readyState === 1) return next();
+  await connectDB();
+  if (mongoose.connection.readyState === 1) return next();
+  return res.status(503).json({
+    success: false,
+    error: "Database connection is starting or reconnecting. Please try again in a few seconds."
+  });
 });
 
 // Primary API Routes

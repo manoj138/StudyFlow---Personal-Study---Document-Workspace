@@ -14,18 +14,19 @@ export const registerUser = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!name || !cleanEmail || !password) {
       return res.status(400).json({ success: false, error: "Please provide all required fields" });
     }
 
-    const userExists = await User.findOne({ email: email.toLowerCase() });
+    const userExists = await User.findOne({ email: cleanEmail });
     if (userExists) {
       return res.status(400).json({ success: false, error: "User already exists with this email" });
     }
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: String(name).trim(),
+      email: cleanEmail,
       password
     });
 
@@ -56,11 +57,12 @@ export const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !password) {
       return res.status(400).json({ success: false, error: "Please provide email and password" });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
+    const user = await User.findOne({ email: cleanEmail }).select("+password");
 
     if (user && (await user.matchPassword(password))) {
       res.json({
