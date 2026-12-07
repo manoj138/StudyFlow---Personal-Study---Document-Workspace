@@ -7,23 +7,31 @@ import {
   Plus,
   FolderPlus,
   CheckCircle2,
-  Code,
   Brain,
-  Microscope,
-  Calculator,
   RotateCcw,
   BarChart2,
   ChevronRight,
   Upload,
   Mic,
   Briefcase,
-  Terminal,
-  Layers,
-  ArrowRight
+  ArrowRight,
+  Sparkles,
+  Shield,
+  CalendarCheck,
+  Copy,
+  Check,
+  Flame,
+  PhoneCall,
+  Link2
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "../components/common/Modal";
 import { getDailySprint } from "../services/interviewService";
+import { getChallenges } from "../services/challengeService";
+import { getDailyPolisherContext } from "../services/englishPolisherService";
+import { getCalmDrillPack } from "../services/calmCoachService";
+import { getApplyKitData } from "../services/applyKitService";
+import { getSavedSelfIntros } from "../services/resumeIntroService";
 import {
   Button,
   Card,
@@ -42,12 +50,16 @@ export const DashboardPage = () => {
 
   const [subjects, setSubjects] = useState([]);
   const [documents, setDocuments] = useState([]);
-  const [, setBookmarksCount] = useState(0);
-  const [, setHighlightsCount] = useState(0);
-  const [, setContinueDoc] = useState(null);
-  const [, setTotalReadingSeconds] = useState(0);
+  const [continueDoc, setContinueDoc] = useState(null);
   const [loading, setLoading] = useState(true);
+
   const [sprintData, setSprintData] = useState(null);
+  const [activeChallenge, setActiveChallenge] = useState(null);
+  const [englishData, setEnglishData] = useState(null);
+  const [calmData, setCalmData] = useState(null);
+  const [applyData, setApplyData] = useState(null);
+  const [latestIntro, setLatestIntro] = useState(null);
+  const [copiedKey, setCopiedKey] = useState("");
 
   // Modal State for Add Subject
   const [newSubjectName, setNewSubjectName] = useState("");
@@ -60,41 +72,70 @@ export const DashboardPage = () => {
     fetchDashboardData();
   }, []);
 
+  const handleCopyQuick = async (key, text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(""), 1800);
+    } catch (err) {
+      console.error("Clipboard copy failed:", err);
+    }
+  };
+
   const fetchDashboardData = async () => {
     try {
-      const [subjRes, docRes] = await Promise.all([
+      const results = await Promise.allSettled([
         API.get("/subjects"),
-        API.get("/documents")
+        API.get("/documents"),
+        getDailySprint(),
+        getChallenges(),
+        getDailyPolisherContext(0),
+        getCalmDrillPack(),
+        getApplyKitData(),
+        getSavedSelfIntros()
       ]);
 
-      if (subjRes.data.success) {
-        setSubjects(subjRes.data.data);
+      const [subjRes, docRes, spRes, chRes, engRes, calmRes, appRes, introRes] = results;
+
+      if (subjRes.status === "fulfilled" && subjRes.value?.data?.success) {
+        setSubjects(subjRes.value.data.data || []);
       }
 
-      if (docRes.data.success) {
-        const docs = docRes.data.data;
+      if (docRes.status === "fulfilled" && docRes.value?.data?.success) {
+        const docs = docRes.value.data.data || [];
         setDocuments(docs);
-
         if (docs.length > 0) {
           const withProgress = docs.filter((d) => d.progress && d.progress.completionPercentage > 0);
           setContinueDoc(withProgress.length > 0 ? withProgress[0] : docs[0]);
-
-          const totalSecs = docs.reduce((acc, curr) => acc + (curr.progress?.timeSpentSeconds || 0), 0);
-          setTotalReadingSeconds(totalSecs);
         }
       }
 
-      try {
-        const [bRes, hRes, spRes] = await Promise.all([
-          API.get("/annotations/bookmarks"),
-          API.get("/annotations/highlights"),
-          getDailySprint()
-        ]);
-        if (bRes.data?.success) setBookmarksCount(bRes.data.data.length);
-        if (hRes.data?.success) setHighlightsCount(hRes.data.data.length);
-        if (spRes?.success) setSprintData(spRes);
-      } catch (e) {
-        // Fallback
+      if (spRes.status === "fulfilled" && spRes.value?.success) {
+        setSprintData(spRes.value);
+      }
+
+      if (chRes.status === "fulfilled" && chRes.value?.success) {
+        const list = chRes.value.challenges || [];
+        const active = list.find((c) => c.status === "active") || list[0] || null;
+        setActiveChallenge(active);
+      }
+
+      if (engRes.status === "fulfilled" && engRes.value?.success) {
+        setEnglishData(engRes.value);
+      }
+
+      if (calmRes.status === "fulfilled" && calmRes.value?.success) {
+        setCalmData(calmRes.value);
+      }
+
+      if (appRes.status === "fulfilled" && appRes.value?.success) {
+        setApplyData(appRes.value);
+      }
+
+      if (introRes.status === "fulfilled" && introRes.value?.success) {
+        const intros = introRes.value.intros || [];
+        setLatestIntro(intros[0] || null);
       }
     } catch (err) {
       console.error("Failed to fetch dashboard data:", err);
@@ -162,13 +203,24 @@ export const DashboardPage = () => {
 
   const dynamicWeekDays = calculateWeeklyActivity();
 
+  const vault = applyData?.vault || {};
+  const quickVaultLinks = [
+    { key: "linkedin", label: "LinkedIn", value: vault.linkedinUrl },
+    { key: "github", label: "GitHub", value: vault.githubUrl },
+    { key: "portfolio", label: "Portfolio", value: vault.portfolioUrl },
+    { key: "resume", label: "Resume Link", value: vault.resumeDriveUrl },
+    { key: "email", label: "Email", value: vault.email || user?.email }
+  ].filter((item) => item.value && String(item.value).trim());
+
+  const calmSessionsCount = calmData?.recentSessions?.length || 0;
+
   return (
     <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
       {/* Top Command Bar */}
       <PageHeader
-        breadcrumb="STUDYFLOW // DEV COCKPIT // MERN TRACK"
+        breadcrumb="STUDYFLOW // CAREER & STUDY COCKPIT"
         title={`Welcome back, ${user?.name || "Manoj"}`}
-        description="MERN Stack Engineer • 11 Months Production Experience • Placement Target: December 2026"
+        description="Full Stack Workspace • Active Interview, Speaking & Study Tracker"
         actions={
           <>
             <Button
@@ -177,15 +229,15 @@ export const DashboardPage = () => {
               icon={Mic}
               onClick={() => navigate("/interview")}
             >
-              Interview Studio
+              Interview Hub
             </Button>
             <Button
               variant="outline"
               size="sm"
-              icon={Upload}
-              onClick={() => navigate("/library")}
+              icon={Briefcase}
+              onClick={() => navigate("/apply-kit")}
             >
-              Upload Notes
+              Apply Kit
             </Button>
             <Button
               variant="secondary"
@@ -199,42 +251,202 @@ export const DashboardPage = () => {
         }
       />
 
-      {/* 4 Quantitative Developer Readiness Metric Cards */}
+      {/* 4 Live Workspace Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricCard
-          label="MERN Question Bank"
-          value={sprintData?.stats?.totalQuestions || 250}
-          subtext="Comprehensive Curriculum"
+          label="Technical Mastery"
+          value={`${sprintData?.stats?.masteredCount || 0} / ${sprintData?.stats?.totalQuestions || 250}`}
+          subtext={`${sprintData?.stats?.dueCount || 0} due for review`}
           icon={Brain}
-          onClick={() => navigate("/interview")}
-        />
-
-        <MetricCard
-          label="Conceptually Mastered"
-          value={sprintData?.stats?.masteredCount || 0}
-          subtext="Retained Long-Term"
-          icon={CheckCircle2}
           onClick={() => navigate("/revision")}
         />
 
         <MetricCard
-          label="Due for Review"
-          value={sprintData?.stats?.dueCount || 0}
-          subtext="Active Recall Queue"
-          icon={RotateCcw}
-          onClick={() => navigate("/revision")}
+          label="Speaking & Calm"
+          value={`${englishData?.streakDays || 0}d Streak`}
+          subtext={`${englishData?.savedCount || 0} polished • ${calmSessionsCount} calm drills`}
+          icon={Flame}
+          onClick={() => navigate("/english-polisher")}
+        />
+
+        <MetricCard
+          label="Active Roadmap"
+          value={activeChallenge ? `${activeChallenge.progressPercent || 0}%` : "No Plan"}
+          subtext={
+            activeChallenge
+              ? `${activeChallenge.completedTasks || 0}/${activeChallenge.totalTasks || 0} tasks done`
+              : "Create your 30-day plan"
+          }
+          icon={CalendarCheck}
+          onClick={() => navigate(activeChallenge ? `/challenge/${activeChallenge._id}` : "/challenge")}
         />
 
         <MetricCard
           label="Job Readiness"
           value={`${sprintData?.stats?.readinessScore || 0}%`}
-          subtext="Target: December 2026"
+          subtext={`${applyData?.savedItems?.length || 0} saved application drafts`}
           icon={Briefcase}
-          onClick={() => navigate("/interview")}
+          onClick={() => navigate("/apply-kit")}
         />
       </div>
 
-      {/* DAILY ACTIVE RECALL SPRINT */}
+      {/* 1-Click Copy Quick Links Bar (from Apply Kit Vault) */}
+      <Card className="border-sky-500/20 bg-[#0E1015]">
+        <CardContent className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-sky-400 flex items-center gap-1.5 mr-1">
+              <Link2 size={13} />
+              <span>1-Click Apply Vault:</span>
+            </span>
+
+            {quickVaultLinks.length === 0 ? (
+              <Link
+                to="/apply-kit"
+                className="text-xs text-zinc-400 hover:text-sky-300 underline underline-offset-2"
+              >
+                Save your LinkedIn, GitHub & Resume links in Apply Kit for instant copy here →
+              </Link>
+            ) : (
+              quickVaultLinks.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleCopyQuick(item.key, item.value)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    copiedKey === item.key
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                      : "bg-[#08090C] border-white/[0.1] text-zinc-200 hover:border-sky-500/40 hover:text-white"
+                  }`}
+                  title={item.value}
+                >
+                  {copiedKey === item.key ? <Check size={12} /> : <Copy size={12} className="text-zinc-400" />}
+                  <span>{copiedKey === item.key ? `${item.label} Copied` : item.label}</span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={PhoneCall}
+              onClick={() => navigate("/apply-kit?tab=incoming")}
+            >
+              HR Call Scripts
+            </Button>
+            <Button
+              variant="indigo"
+              size="sm"
+              icon={Sparkles}
+              onClick={() => navigate("/apply-kit?tab=writer")}
+            >
+              Write Cover / Email
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Today's 20-Min Career Routine */}
+      <Card>
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-sm font-semibold">Today&apos;s Career Routine</CardTitle>
+            <CardDescription>Four quick daily steps across speaking, coding, roadmap & confidence</CardDescription>
+          </div>
+          <Badge variant="neutral" size="sm">Daily 20 Min</Badge>
+        </CardHeader>
+
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Step 1: Daily Spoken Topic */}
+            <div
+              onClick={() => navigate("/english-polisher")}
+              className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-cyan-500/40 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-cyan-400">
+                  <span>1. ENGLISH WARMUP</span>
+                  <Sparkles size={13} />
+                </div>
+                <p className="text-xs font-medium text-zinc-200 line-clamp-2">
+                  {englishData?.dailyTopic?.topic || "Practice explaining one technical concept aloud."}
+                </p>
+              </div>
+              <span className="text-[11px] font-medium text-cyan-300 flex items-center gap-1">
+                <span>Practice Speaking</span>
+                <ArrowRight size={12} />
+              </span>
+            </div>
+
+            {/* Step 2: Interview Active Recall */}
+            <div
+              onClick={() => navigate("/interview")}
+              className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-indigo-500/40 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-indigo-400">
+                  <span>2. INTERVIEW SPRINT</span>
+                  <Mic size={13} />
+                </div>
+                <p className="text-xs font-medium text-zinc-200 line-clamp-2">
+                  {sprintData?.sprintQuestions?.length
+                    ? `${sprintData.sprintQuestions.length} priority Q&As queued for recall today.`
+                    : "Review high-yield MERN technical & HR answers."}
+                </p>
+              </div>
+              <span className="text-[11px] font-medium text-indigo-300 flex items-center gap-1">
+                <span>Open Interview Hub</span>
+                <ArrowRight size={12} />
+              </span>
+            </div>
+
+            {/* Step 3: Roadmap */}
+            <div
+              onClick={() => navigate(activeChallenge ? `/challenge/${activeChallenge._id}` : "/challenge")}
+              className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-amber-500/40 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-amber-400">
+                  <span>3. ROADMAP TASK</span>
+                  <CalendarCheck size={13} />
+                </div>
+                <p className="text-xs font-medium text-zinc-200 line-clamp-2">
+                  {activeChallenge
+                    ? `${activeChallenge.title} (${activeChallenge.progressPercent || 0}% done)`
+                    : "Launch your 30-day developer study roadmap."}
+                </p>
+              </div>
+              <span className="text-[11px] font-medium text-amber-300 flex items-center gap-1">
+                <span>Open Roadmap</span>
+                <ArrowRight size={12} />
+              </span>
+            </div>
+
+            {/* Step 4: Calm Coach */}
+            <div
+              onClick={() => navigate("/calm-interview")}
+              className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-rose-500/40 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-rose-400">
+                  <span>4. PRE-CALL CALM</span>
+                  <Shield size={13} />
+                </div>
+                <p className="text-xs font-medium text-zinc-200 line-clamp-2">
+                  60-second breathing reset, rescue lines & freeze drills before calls.
+                </p>
+              </div>
+              <span className="text-[11px] font-medium text-rose-300 flex items-center gap-1">
+                <span>Open Calm Coach</span>
+                <ArrowRight size={12} />
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* DAILY ACTIVE RECALL SPRINT (Top 3 Questions) */}
       {sprintData?.sprintQuestions?.length > 0 && (
         <Card className="border-indigo-500/20 bg-[#0E1015]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 gap-3">
@@ -285,15 +497,10 @@ export const DashboardPage = () => {
                     <h4 className="text-xs font-medium text-zinc-200 line-clamp-2 leading-snug">
                       {q.question}
                     </h4>
-                    {q.marathiExplanation && (
-                      <span className="text-[10px] text-amber-400/80 font-mono block">
-                        Concept Note Available
-                      </span>
-                    )}
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-800/80 text-zinc-400">
-                    <span className="font-mono text-[10px] text-zinc-500">Review Item</span>
+                    <span className="font-mono text-[10px] text-zinc-500">Practice Card</span>
                     <ChevronRight size={13} className="text-zinc-400" />
                   </div>
                 </Card>
@@ -303,186 +510,283 @@ export const DashboardPage = () => {
         </Card>
       )}
 
-      {/* 3-Column Lower Section: Weekly Activity | Recent Documents | Track Breakdown */}
+      {/* 3-Column Lower Section: Roadmap + Activity | Continue & Docs | Self-Intro & Tools */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Col 1: Weekly Activity Chart (5 cols) */}
-        <Card className="lg:col-span-5 flex flex-col justify-between">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <BarChart2 size={15} className="text-zinc-400" />
-                <span>Weekly Activity</span>
-              </CardTitle>
-              <CardDescription>Reading and study hours per day</CardDescription>
-            </div>
-            <Badge variant="outline" size="sm">This Week</Badge>
-          </CardHeader>
+        {/* Col 1: Active Roadmap Progress + Weekly Activity (4 cols) */}
+        <div className="lg:col-span-4 space-y-4">
+          <Card>
+            <CardHeader className="pb-2.5 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <CalendarCheck size={15} className="text-amber-400" />
+                  <span>Active Roadmap</span>
+                </CardTitle>
+                <CardDescription>Live progress from Challenge Tracker</CardDescription>
+              </div>
+              {activeChallenge && (
+                <Badge variant="accent" size="sm">
+                  {activeChallenge.progressPercent || 0}%
+                </Badge>
+              )}
+            </CardHeader>
 
-          <CardContent>
-            <div className="flex items-end justify-between gap-2 pt-4 h-44">
-              {dynamicWeekDays.map((w, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                  <span className="text-[10px] font-mono text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {w.hours}
-                  </span>
-                  <div className="w-full bg-zinc-900 rounded-sm overflow-hidden h-32 flex flex-col justify-end p-0.5 border border-zinc-800">
+            <CardContent className="space-y-3">
+              {activeChallenge ? (
+                <>
+                  <div>
+                    <div className="text-xs font-medium text-white truncate">
+                      {activeChallenge.title}
+                    </div>
+                    <div className="text-[11px] font-mono text-zinc-400 mt-0.5">
+                      {activeChallenge.completedTasks || 0} / {activeChallenge.totalTasks || 0} tasks •{" "}
+                      {activeChallenge.durationDays || 30} days
+                    </div>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden border border-white/[0.06]">
                     <div
-                      className="w-full bg-zinc-300 rounded-[2px] transition-all duration-300 group-hover:bg-white"
-                      style={{ height: `${w.height}%` }}
+                      className="h-full bg-amber-400 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, activeChallenge.progressPercent || 0)}%` }}
                     />
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-400">{w.day}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => navigate(`/challenge/${activeChallenge._id}`)}
+                  >
+                    Continue Roadmap
+                  </Button>
+                </>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="text-xs text-zinc-400">
+                    No active study challenge yet. Load the 30-day developer roadmap or upload a plan.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => navigate("/challenge")}
+                  >
+                    Create / Seed Roadmap
+                  </Button>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
 
-        {/* Col 2: Recent Documents List (4 cols) */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <BarChart2 size={15} className="text-zinc-400" />
+                  <span>Weekly Activity</span>
+                </CardTitle>
+                <CardDescription>Document study hours per day</CardDescription>
+              </div>
+              <Badge variant="outline" size="sm">7 Days</Badge>
+            </CardHeader>
+
+            <CardContent>
+              <div className="flex items-end justify-between gap-2 pt-2 h-36">
+                {dynamicWeekDays.map((w, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <span className="text-[10px] font-mono text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {w.hours}
+                    </span>
+                    <div className="w-full bg-zinc-900 rounded-sm overflow-hidden h-24 flex flex-col justify-end p-0.5 border border-zinc-800">
+                      <div
+                        className="w-full bg-zinc-300 rounded-[2px] transition-all duration-300 group-hover:bg-white"
+                        style={{ height: `${w.height}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-zinc-400">{w.day}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Col 2: Continue Reading + Recent Documents (4 cols) */}
         <Card className="lg:col-span-4 flex flex-col justify-between">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <FileText size={15} className="text-zinc-400" />
-                <span>Recent Documents</span>
+                <span>Library & Continue Reading</span>
               </CardTitle>
-              <CardDescription>Library study materials</CardDescription>
+              <CardDescription>Resume your PDF notes anytime</CardDescription>
             </div>
             <Link to="/library" className="text-xs text-zinc-400 hover:text-zinc-200 font-mono">
-              View All ({documents.length})
+              All ({documents.length})
             </Link>
           </CardHeader>
 
-          <CardContent className="space-y-2">
-            {documents.length === 0 ? (
-              <div className="p-6 text-center rounded-md bg-zinc-900/40 border border-dashed border-zinc-800 space-y-2">
-                <p className="text-xs text-zinc-400">No documents uploaded yet.</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate("/library")}
-                >
-                  Upload First Document
-                </Button>
-              </div>
-            ) : (
-              documents.slice(0, 4).map((doc) => (
-                <div
-                  key={doc._id}
-                  onClick={() => navigate(`/document/${doc._id}`)}
-                  className="p-2.5 rounded-md border border-zinc-800/80 bg-zinc-900/50 hover:bg-zinc-800/60 hover:border-zinc-700 transition-colors cursor-pointer flex items-center justify-between gap-3 group"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-7 h-7 rounded-md flex items-center justify-center text-zinc-300 bg-zinc-800 border border-zinc-700/60 shrink-0"
-                    >
-                      <FileText size={14} />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="text-xs font-medium text-zinc-200 truncate group-hover:text-white transition-colors">
-                        {doc.title}
-                      </h4>
-                      <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono mt-0.5">
-                        <span>{doc.subjectId?.name || "General"}</span>
-                        <span>•</span>
-                        <span>{doc.progress?.completionPercentage || 0}% read</span>
+          <CardContent className="space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-2.5">
+              {continueDoc && (
+                <div className="p-3 rounded-lg bg-emerald-500/[0.06] border border-emerald-500/25 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono uppercase text-emerald-400">
+                    <span>Continue Reading</span>
+                    <span>{continueDoc.progress?.completionPercentage || 0}% read</span>
+                  </div>
+                  <div className="text-xs font-medium text-white truncate">{continueDoc.title}</div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={BookOpen}
+                    className="w-full"
+                    onClick={() => navigate(`/document/${continueDoc._id}`)}
+                  >
+                    Resume Document
+                  </Button>
+                </div>
+              )}
+
+              {loading ? (
+                <p className="text-xs text-zinc-500 py-4 text-center">Loading documents...</p>
+              ) : documents.length === 0 ? (
+                <div className="p-6 text-center rounded-md bg-zinc-900/40 border border-dashed border-zinc-800 space-y-2">
+                  <p className="text-xs text-zinc-400">No documents uploaded yet.</p>
+                  <Button variant="outline" size="sm" onClick={() => navigate("/library")}>
+                    Upload First Document
+                  </Button>
+                </div>
+              ) : (
+                documents.slice(0, 3).map((doc) => (
+                  <div
+                    key={doc._id}
+                    onClick={() => navigate(`/document/${doc._id}`)}
+                    className="p-2.5 rounded-md border border-zinc-800/80 bg-zinc-900/50 hover:bg-zinc-800/60 hover:border-zinc-700 transition-colors cursor-pointer flex items-center justify-between gap-3 group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-md flex items-center justify-center text-zinc-300 bg-zinc-800 border border-zinc-700/60 shrink-0">
+                        <FileText size={14} />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-medium text-zinc-200 truncate group-hover:text-white transition-colors">
+                          {doc.title}
+                        </h4>
+                        <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono mt-0.5">
+                          <span>{doc.subjectId?.name || "General"}</span>
+                          <span>•</span>
+                          <span>{doc.progress?.completionPercentage || 0}% read</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <ChevronRight size={13} className="text-zinc-500 group-hover:text-zinc-300 transition-colors shrink-0" />
-                </div>
-              ))
-            )}
+                    <ChevronRight size={13} className="text-zinc-500 group-hover:text-zinc-300 transition-colors shrink-0" />
+                  </div>
+                ))
+              )}
+            </div>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Upload}
+              className="w-full mt-2"
+              onClick={() => navigate("/library")}
+            >
+              Upload Study Material
+            </Button>
           </CardContent>
         </Card>
 
-        {/* Col 3: MERN Track Breakdown + Quick Navigation (3 cols) */}
-        <div className="lg:col-span-3 space-y-4 flex flex-col justify-between">
+        {/* Col 3: Self-Intro Snapshot & Workspace Shortcuts (4 cols) */}
+        <div className="lg:col-span-4 space-y-4">
           <Card>
-            <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardHeader className="pb-2.5 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Terminal size={15} className="text-zinc-400" />
-                  <span>Curriculum Plan</span>
+                  <FileText size={15} className="text-emerald-400" />
+                  <span>Resume Self-Intro</span>
                 </CardTitle>
-                <CardDescription>250 High-Yield Questions</CardDescription>
+                <CardDescription>Quick script & project pitch</CardDescription>
               </div>
-              <Badge variant="accent" size="sm">Q4 2026</Badge>
+              {latestIntro && <Badge variant="success" size="sm">Ready</Badge>}
             </CardHeader>
 
-            <CardContent className="space-y-2 text-xs">
-              <div className="flex items-center justify-between text-zinc-300 py-1 border-b border-zinc-800/60">
-                <span className="font-mono text-[11px]">JavaScript & Async</span>
-                <span className="font-mono text-zinc-400">60 Qs</span>
-              </div>
-              <div className="flex items-center justify-between text-zinc-300 py-1 border-b border-zinc-800/60">
-                <span className="font-mono text-[11px]">React & Hooks</span>
-                <span className="font-mono text-zinc-400">55 Qs</span>
-              </div>
-              <div className="flex items-center justify-between text-zinc-300 py-1 border-b border-zinc-800/60">
-                <span className="font-mono text-[11px]">Node.js & Express</span>
-                <span className="font-mono text-zinc-400">50 Qs</span>
-              </div>
-              <div className="flex items-center justify-between text-zinc-300 py-1 border-b border-zinc-800/60">
-                <span className="font-mono text-[11px]">MongoDB Aggregation</span>
-                <span className="font-mono text-zinc-400">45 Qs</span>
-              </div>
-              <div className="flex items-center justify-between text-zinc-300 py-1">
-                <span className="font-mono text-[11px]">Production & Internship</span>
-                <span className="font-mono text-zinc-400">40 Qs</span>
-              </div>
-
-              <div className="pt-2">
-                <Button
-                  variant="indigo"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => navigate("/interview")}
-                >
-                  Launch Interview Hub
-                </Button>
-              </div>
+            <CardContent className="space-y-3">
+              {latestIntro ? (
+                <>
+                  <div>
+                    <div className="text-xs font-medium text-white truncate">
+                      {latestIntro.title || latestIntro.targetRole || "Saved Resume Kit"}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                      {latestIntro.scripts?.short30s ||
+                        latestIntro.scripts?.standard60s ||
+                        "Open Self-Intro Studio to practice your 30s & 60s pitch."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={copiedKey === "intro" ? Check : Copy}
+                      className="flex-1"
+                      onClick={() =>
+                        handleCopyQuick(
+                          "intro",
+                          latestIntro.scripts?.standard60s || latestIntro.scripts?.short30s || ""
+                        )
+                      }
+                    >
+                      {copiedKey === "intro" ? "Copied!" : "Copy 60s Intro"}
+                    </Button>
+                    <Button
+                      variant="indigo"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => navigate("/self-intro")}
+                    >
+                      Open Studio
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="text-xs text-zinc-400">
+                    Upload your Resume PDF to generate easy 30s/60s self-intros & project explanations.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => navigate("/self-intro")}
+                  >
+                    Create Self-Intro
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-xs uppercase font-mono tracking-wider text-zinc-400">
-                Quick Navigation
+                Workspace Shortcuts ({subjects.length} Tracks)
               </CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                icon={Mic}
-                onClick={() => navigate("/interview")}
-              >
-                Interviews
+              <Button variant="outline" size="sm" icon={FileText} onClick={() => navigate("/self-intro")}>
+                Self-Intro
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={BookOpen}
-                onClick={() => navigate("/library")}
-              >
-                Library
+              <Button variant="outline" size="sm" icon={Sparkles} onClick={() => navigate("/english-polisher")}>
+                English Coach
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={RotateCcw}
-                onClick={() => navigate("/revision")}
-              >
+              <Button variant="outline" size="sm" icon={Shield} onClick={() => navigate("/calm-interview")}>
+                Calm Coach
+              </Button>
+              <Button variant="outline" size="sm" icon={Briefcase} onClick={() => navigate("/apply-kit")}>
+                Apply Kit
+              </Button>
+              <Button variant="outline" size="sm" icon={RotateCcw} onClick={() => navigate("/revision")}>
                 Revision
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={Plus}
-                onClick={() => setShowSubjectModal(true)}
-              >
+              <Button variant="outline" size="sm" icon={Plus} onClick={() => setShowSubjectModal(true)}>
                 New Track
               </Button>
             </CardContent>
