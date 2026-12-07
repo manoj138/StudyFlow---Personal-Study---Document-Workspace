@@ -31,7 +31,12 @@ import {
   Edit3,
   X,
   Mic,
-  FileText
+  FileText,
+  Youtube,
+  ExternalLink,
+  Columns,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import {
   Button,
@@ -44,6 +49,22 @@ import {
   ProgressBar
 } from "../components/ui";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
+
+const extractYouTubeId = (doc) => {
+  if (!doc) return "";
+  if (doc.youtubeVideoId) return doc.youtubeVideoId;
+  const raw = doc.youtubeUrl || doc.fileUrl || "";
+  const match = raw.match(/(?:youtube\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : "";
+};
+
+const parseTimestampToSeconds = (ts) => {
+  if (!ts || typeof ts !== "string") return 0;
+  const parts = ts.split(":").map((n) => parseInt(n, 10)).filter((n) => !isNaN(n));
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+};
 
 export const ReaderPage = () => {
   const { id } = useParams();
@@ -81,6 +102,12 @@ export const ReaderPage = () => {
   // Edit Existing Highlight Modal State
   const [editingHighlight, setEditingHighlight] = useState(null);
   const [startingInterview, setStartingInterview] = useState(false);
+
+  // YouTube Player State
+  const [videoStartSeconds, setVideoStartSeconds] = useState(0);
+  const [videoAutoPlay, setVideoAutoPlay] = useState(false);
+  const [showVideoPlayer, setShowVideoPlayer] = useState(true);
+  const [videoLayout, setVideoLayout] = useState("stacked"); // "stacked" | "split"
 
   const mainCanvasRef = useRef(null);
   const saveTimeoutRef = useRef(null);
@@ -136,6 +163,7 @@ export const ReaderPage = () => {
         level: 1,
         title: chap.title || `Chapter ${idx + 1}`,
         timestamp: chap.timestamp || "00:00",
+        seconds: typeof chap.seconds === "number" ? chap.seconds : parseTimestampToSeconds(chap.timestamp),
         pageNumber: Math.max(1, Math.round((idx + 1) * ((document.totalPages || 1) / Math.max(1, document.aiChapters.length))))
       }));
     }
@@ -172,6 +200,15 @@ export const ReaderPage = () => {
 
   const handleTocClick = (item) => {
     closeSidebarOnMobile();
+    if (isYouTubeDoc && item.id?.startsWith("chapter-")) {
+      setShowVideoPlayer(true);
+      setVideoStartSeconds(item.seconds ?? parseTimestampToSeconds(item.timestamp));
+      setVideoAutoPlay(true);
+      if (mainCanvasRef.current && videoLayout === "stacked") {
+        mainCanvasRef.current.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
     if (item.id?.startsWith("heading-")) {
       const headings = mainCanvasRef.current?.querySelectorAll("h1, h2, h3");
       if (headings) {
@@ -438,6 +475,15 @@ export const ReaderPage = () => {
     );
   }
 
+  const ytVideoId = extractYouTubeId(document);
+  const isYouTubeDoc = document.fileType === "youtube" || Boolean(ytVideoId);
+  const ytEmbedUrl = ytVideoId
+    ? `https://www.youtube.com/embed/${ytVideoId}?rel=0&start=${videoStartSeconds}${videoAutoPlay ? "&autoplay=1" : ""}`
+    : document.fileUrl || "";
+  const ytWatchUrl =
+    document.youtubeUrl ||
+    (ytVideoId ? `https://www.youtube.com/watch?v=${ytVideoId}` : "");
+
   const sidebarTabs = [
     { id: "toc", label: "TOC", icon: Layers },
     { id: "highlights", label: `Marks (${highlights.length})`, icon: Highlighter },
@@ -476,7 +522,11 @@ export const ReaderPage = () => {
             <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] font-mono text-zinc-500 truncate">
               <span className="truncate">{document.subjectId?.name || document.subjectTitle || "General"}</span>
               <span>•</span>
-              <span className="shrink-0">Page {currentPage} of {document.totalPages || 1}</span>
+              <span className="shrink-0">
+                {isYouTubeDoc
+                  ? `${document.aiChapters?.length || 0} Chapters`
+                  : `Page ${currentPage} of ${document.totalPages || 1}`}
+              </span>
             </div>
           </div>
         </div>
@@ -492,7 +542,7 @@ export const ReaderPage = () => {
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            Study Reflow
+            {isYouTubeDoc ? "Video + Notes" : "Study Reflow"}
           </button>
           <button
             type="button"
@@ -503,7 +553,7 @@ export const ReaderPage = () => {
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            Original PDF
+            {isYouTubeDoc ? "Full Video" : "Original PDF"}
           </button>
         </div>
 
@@ -594,7 +644,7 @@ export const ReaderPage = () => {
                 : "text-zinc-400"
             }`}
           >
-            Reflow
+            {isYouTubeDoc ? "Video + Notes" : "Reflow"}
           </button>
           <button
             type="button"
@@ -605,7 +655,7 @@ export const ReaderPage = () => {
                 : "text-zinc-400"
             }`}
           >
-            PDF
+            {isYouTubeDoc ? "Video" : "PDF"}
           </button>
         </div>
 
@@ -825,8 +875,180 @@ export const ReaderPage = () => {
           onClick={handleCanvasClick}
           className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-8 lg:p-12 relative flex justify-center"
         >
-          <div className="w-full max-w-3xl min-w-0 space-y-6" style={{ fontSize: `${fontSize}px` }}>
-            {mode === "study" ? (
+          <div
+            className={`w-full min-w-0 space-y-6 ${
+              isYouTubeDoc && mode === "study" && videoLayout === "split"
+                ? "max-w-6xl"
+                : isYouTubeDoc && mode === "original"
+                ? "max-w-5xl"
+                : "max-w-3xl"
+            }`}
+            style={{ fontSize: `${fontSize}px` }}
+          >
+            {isYouTubeDoc ? (
+              mode === "study" ? (
+                <div
+                  className={
+                    videoLayout === "split" && showVideoPlayer
+                      ? "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+                      : "space-y-6"
+                  }
+                >
+                  {/* Responsive YouTube Video Player Card */}
+                  <div
+                    className={
+                      videoLayout === "split" && showVideoPlayer
+                        ? "lg:col-span-5 lg:sticky lg:top-0 space-y-2 min-w-0"
+                        : "space-y-2 min-w-0"
+                    }
+                  >
+                    <div className="rounded-xl overflow-hidden border border-white/[0.1] bg-[#0E1015] shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#08090C] border-b border-white/[0.06] text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Youtube size={15} className="text-rose-500 shrink-0" />
+                          <span className="font-semibold text-zinc-200 truncate">
+                            YouTube Video Player
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVideoLayout((prev) => (prev === "stacked" ? "split" : "stacked"))
+                            }
+                            className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                            title="Toggle Split View / Stacked View"
+                          >
+                            <Columns size={12} />
+                            <span>{videoLayout === "split" ? "Stack" : "Split"}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowVideoPlayer((prev) => !prev)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          >
+                            {showVideoPlayer ? <EyeOff size={12} /> : <Eye size={12} />}
+                            <span>{showVideoPlayer ? "Hide" : "Show"}</span>
+                          </button>
+
+                          {ytWatchUrl && (
+                            <a
+                              href={ytWatchUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono text-indigo-300 hover:text-indigo-200 hover:bg-indigo-500/10 transition-colors"
+                            >
+                              <ExternalLink size={12} />
+                              <span className="hidden xs:inline">YouTube</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {showVideoPlayer && (
+                        <div className="relative aspect-video w-full bg-black">
+                          {ytEmbedUrl ? (
+                            <iframe
+                              key={`${ytVideoId}-${videoStartSeconds}-${videoAutoPlay}`}
+                              src={ytEmbedUrl}
+                              title={document.title}
+                              className="w-full h-full border-none"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                              allowFullScreen
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400 p-4 text-center">
+                              Video embed URL unavailable. Use the YouTube link above.
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* AI Study Notes below or beside video */}
+                  <div
+                    className={
+                      videoLayout === "split" && showVideoPlayer
+                        ? "lg:col-span-7 min-w-0"
+                        : "min-w-0"
+                    }
+                  >
+                    <StudyReader
+                      htmlContent={document.extractedText || document.content || ""}
+                      highlights={highlights}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-xl overflow-hidden border border-white/[0.1] bg-black shadow-2xl">
+                    <div className="relative aspect-video w-full bg-black">
+                      {ytEmbedUrl ? (
+                        <iframe
+                          key={`full-${ytVideoId}-${videoStartSeconds}-${videoAutoPlay}`}
+                          src={ytEmbedUrl}
+                          title={document.title}
+                          className="w-full h-full border-none"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400 p-4">
+                          Video embed URL unavailable.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {Array.isArray(document.aiChapters) && document.aiChapters.length > 0 && (
+                    <div className="rounded-xl border border-white/[0.08] bg-[#0E1015] p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono uppercase tracking-wider text-zinc-400">
+                          Jump to Video Chapter
+                        </span>
+                        {ytWatchUrl && (
+                          <a
+                            href={ytWatchUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-mono text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink size={12} /> Watch on YouTube
+                          </a>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {document.aiChapters.map((ch, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setVideoStartSeconds(
+                                typeof ch.seconds === "number"
+                                  ? ch.seconds
+                                  : parseTimestampToSeconds(ch.timestamp)
+                              );
+                              setVideoAutoPlay(true);
+                            }}
+                            className="p-2.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-indigo-500/40 text-left flex items-start gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono text-[11px] font-bold shrink-0">
+                              {ch.timestamp || "00:00"}
+                            </span>
+                            <span className="text-xs font-medium text-zinc-200 line-clamp-2">
+                              {ch.title}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            ) : mode === "study" ? (
               <StudyReader
                 htmlContent={document.extractedText || document.content || ""}
                 highlights={highlights}

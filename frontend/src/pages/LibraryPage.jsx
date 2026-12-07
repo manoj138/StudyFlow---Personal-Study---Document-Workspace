@@ -36,6 +36,7 @@ import {
   EmptyState
 } from "../components/ui";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
+import { VideoCard } from "../components/common/VideoCard";
 
 export const LibraryPage = () => {
   const [searchParams] = useSearchParams();
@@ -230,7 +231,7 @@ export const LibraryPage = () => {
   };
 
   const handleDelete = async (id, e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     if (window.confirm("Are you sure you want to delete this document?")) {
       try {
         await deleteDocument(id);
@@ -382,6 +383,17 @@ export const LibraryPage = () => {
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredDocs.map((doc) => {
+            if (doc.fileType === "youtube") {
+              return (
+                <VideoCard
+                  key={doc._id}
+                  document={doc}
+                  onOpen={(docId) => navigate(`/document/${docId}`)}
+                  onDelete={(docId) => handleDelete(docId)}
+                />
+              );
+            }
+
             const completion = Math.round(doc.progress?.completionPercentage || 0);
             const formatBadge = getFormatBadge(doc.fileName || doc.title || doc.fileType, doc.fileType);
 
@@ -441,6 +453,17 @@ export const LibraryPage = () => {
         /* List View */
         <Card className="divide-y divide-zinc-800/80 overflow-hidden">
           {filteredDocs.map((doc) => {
+            if (doc.fileType === "youtube") {
+              return (
+                <VideoCard
+                  key={doc._id}
+                  document={doc}
+                  onOpen={(docId) => navigate(`/document/${docId}`)}
+                  onDelete={(docId) => handleDelete(docId)}
+                />
+              );
+            }
+
             const completion = Math.round(doc.progress?.completionPercentage || 0);
             const formatBadge = getFormatBadge(doc.fileName || doc.title || doc.fileType, doc.fileType);
 

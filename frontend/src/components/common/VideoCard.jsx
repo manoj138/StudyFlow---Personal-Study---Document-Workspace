@@ -34,11 +34,13 @@ export const VideoCard = ({
           </div>
         </div>
 
-        <div className="absolute top-2 left-2 right-2 flex items-center justify-between">
-          <Badge variant="neutral" size="sm">
-            {doc.subjectId?.name || "General"}
-          </Badge>
-          <Badge variant="danger" size="sm">
+        <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1">
+            <Badge variant="neutral" size="sm">
+              {doc.subjectId?.name || "General"}
+            </Badge>
+          </div>
+          <Badge variant="danger" size="sm" className="shrink-0">
             YouTube
           </Badge>
         </div>
@@ -46,7 +48,7 @@ export const VideoCard = ({
 
       <CardContent className="space-y-2 py-0">
         <h4
-          className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug"
+          className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug [overflow-wrap:anywhere] break-words"
           title={doc.title}
         >
           {doc.title}
