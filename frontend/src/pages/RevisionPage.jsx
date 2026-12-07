@@ -144,13 +144,15 @@ export const RevisionPage = () => {
                 key={q.questionId || idx}
                 interactive
                 onClick={() => navigate(`/interview/${q.setId}`)}
-                className="space-y-3 flex flex-col justify-between"
+                className="space-y-3 flex flex-col justify-between overflow-hidden"
               >
-                <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
-                  <Badge variant="accent" size="sm">
-                    {q.category || "MERN"}
-                  </Badge>
-                  <Badge variant="warning" size="sm">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <Badge variant="accent" size="sm">
+                      {q.category || "MERN"}
+                    </Badge>
+                  </div>
+                  <Badge variant="warning" size="sm" className="shrink-0">
                     Due for Review
                   </Badge>
                 </CardHeader>
@@ -205,20 +207,22 @@ export const RevisionPage = () => {
                 key={doc._id}
                 interactive
                 onClick={() => navigate(`/document/${doc._id}`)}
-                className="space-y-3 flex flex-col justify-between"
+                className="space-y-3 flex flex-col justify-between overflow-hidden"
               >
-                <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
-                  <Badge variant="neutral" size="sm">
-                    {doc.subjectId?.name || "General"}
-                  </Badge>
-                  <Badge variant={variant} size="sm">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <Badge variant="neutral" size="sm">
+                      {doc.subjectId?.name || "General"}
+                    </Badge>
+                  </div>
+                  <Badge variant={variant} size="sm" className="shrink-0">
                     .{ext}
                   </Badge>
                 </CardHeader>
 
                 <CardContent className="space-y-3 py-0">
-                  <div>
-                    <h3 className="text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug [overflow-wrap:anywhere] break-words">
                       {doc.title}
                     </h3>
                     <p className="text-[11px] text-zinc-500 mt-1 font-mono">

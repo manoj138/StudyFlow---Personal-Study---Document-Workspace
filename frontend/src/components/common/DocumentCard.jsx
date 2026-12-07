@@ -37,13 +37,15 @@ export const DocumentCard = ({
     <Card
       interactive
       onClick={() => onOpen(doc._id)}
-      className={`space-y-3 flex flex-col justify-between ${className}`}
+      className={`space-y-3 flex flex-col justify-between overflow-hidden ${className}`}
     >
-      <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
-        <Badge variant="neutral" size="sm">
-          {doc.subjectId?.name || "General"}
-        </Badge>
-        <Badge variant={badge.variant} size="sm">
+      <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
+          <Badge variant="neutral" size="sm">
+            {doc.subjectId?.name || "General"}
+          </Badge>
+        </div>
+        <Badge variant={badge.variant} size="sm" className="shrink-0">
           .{badge.label}
         </Badge>
       </CardHeader>
@@ -53,9 +55,9 @@ export const DocumentCard = ({
           <div className="p-2 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400 shrink-0 mt-0.5">
             {badge.label === "MD" ? <FileCode size={15} /> : <FileText size={15} />}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h4
-              className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug group-hover:text-white"
+              className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug group-hover:text-white [overflow-wrap:anywhere] break-words"
               title={doc.title}
             >
               {doc.title}

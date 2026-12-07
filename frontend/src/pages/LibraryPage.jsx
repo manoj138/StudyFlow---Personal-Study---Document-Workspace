@@ -390,20 +390,22 @@ export const LibraryPage = () => {
                 key={doc._id}
                 interactive
                 onClick={() => navigate(`/document/${doc._id}`)}
-                className="space-y-3 flex flex-col justify-between"
+                className="space-y-3 flex flex-col justify-between overflow-hidden"
               >
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Badge variant="neutral" size="sm">
-                      {doc.subjectId?.name || "General"}
-                    </Badge>
-                    <Badge variant={formatBadge.variant} size="sm">
+                <div className="p-4 space-y-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <Badge variant="neutral" size="sm">
+                        {doc.subjectId?.name || "General"}
+                      </Badge>
+                    </div>
+                    <Badge variant={formatBadge.variant} size="sm" className="shrink-0">
                       .{formatBadge.label}
                     </Badge>
                   </div>
 
                   <h3
-                    className="font-semibold text-zinc-100 text-sm line-clamp-2 leading-snug group-hover:text-white"
+                    className="font-semibold text-zinc-100 text-sm line-clamp-2 leading-snug group-hover:text-white [overflow-wrap:anywhere] break-words"
                     title={doc.title}
                   >
                     {doc.title}
