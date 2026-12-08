@@ -50,7 +50,42 @@ const ensureHref = (url = "") => {
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 };
 
-export const AtsResumeSheet = React.forwardRef(({ resume }, ref) => {
+const DEFAULT_SECTION_ORDER = [
+  "summary",
+  "skills",
+  "experience",
+  "projects",
+  "education",
+  "certifications"
+];
+
+const renderHighlightedText = (text = "", highlightKeywords = []) => {
+  const str = String(text || "");
+  if (!str || !Array.isArray(highlightKeywords) || highlightKeywords.length === 0) {
+    return str;
+  }
+  const cleanKws = highlightKeywords
+    .map((k) => String(k || "").trim())
+    .filter((k) => k.length >= 2);
+  if (cleanKws.length === 0) return str;
+
+  const escaped = cleanKws
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+  const parts = str.split(regex);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <mark key={idx} className="ats-kw-highlight">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+};
+
+export const AtsResumeSheet = React.forwardRef(({ resume, highlightKeywords = [] }, ref) => {
   if (!resume) return null;
 
   const d = DENSITY_CONFIG[resume.density] || DENSITY_CONFIG.balanced;
@@ -138,152 +173,164 @@ export const AtsResumeSheet = React.forwardRef(({ resume }, ref) => {
         </div>
       </div>
 
-      {/* Professional Summary */}
-      {resume.showSummary !== false && resume.summary && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Summary</h2>
-          <p className={`${d.bodySize} text-neutral-900`}>{resume.summary}</p>
-        </section>
-      )}
+      {/* Dynamic Ordered Sections */}
+      {(() => {
+        const rawOrder = Array.isArray(resume.sectionOrder) && resume.sectionOrder.length > 0
+          ? resume.sectionOrder
+          : DEFAULT_SECTION_ORDER;
+        const order = [
+          ...rawOrder.filter((id) => DEFAULT_SECTION_ORDER.includes(id)),
+          ...DEFAULT_SECTION_ORDER.filter((id) => !rawOrder.includes(id))
+        ];
 
-      {/* Technical Skills */}
-      {visibleSkillGroups.length > 0 && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Technical Skills</h2>
-          <div className="space-y-0.5">
-            {visibleSkillGroups.map((group, idx) => (
-              <div key={idx} className={`${d.bodySize} text-neutral-900`}>
-                <span className="font-bold text-black">{group.category}: </span>
-                <span>{group.skills.join(", ")}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Experience */}
-      {visibleExperience.length > 0 && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Experience</h2>
-          <div>
-            {visibleExperience.map((exp, idx) => {
-              const bullets = (exp.bullets || []).filter((bl) => bl.visible !== false && bl.text);
-              return (
-                <div key={idx} className={idx > 0 ? d.itemGap : ""}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-                    <div className={`${d.bodySize} font-bold text-black min-w-0 flex-1`}>
-                      {exp.role}
-                      {exp.company ? <span className="font-normal"> — {exp.company}</span> : null}
-                      {exp.location ? <span className="font-normal text-neutral-700"> ({exp.location})</span> : null}
+        const sectionsMap = {
+          summary:
+            resume.showSummary !== false && resume.summary ? (
+              <section key="summary" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Summary</h2>
+                <p className={`${d.bodySize} text-neutral-900`}>
+                  {renderHighlightedText(resume.summary, highlightKeywords)}
+                </p>
+              </section>
+            ) : null,
+          skills:
+            visibleSkillGroups.length > 0 ? (
+              <section key="skills" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Technical Skills</h2>
+                <div className="space-y-0.5">
+                  {visibleSkillGroups.map((group, idx) => (
+                    <div key={idx} className={`${d.bodySize} text-neutral-900`}>
+                      <span className="font-bold text-black">{group.category}: </span>
+                      <span>{renderHighlightedText(group.skills.join(", "), highlightKeywords)}</span>
                     </div>
-                    {exp.duration && (
-                      <span
-                        className={`${d.metaSize} font-semibold text-neutral-800 ${
-                          String(exp.duration).length <= 28 ? "shrink-0 whitespace-nowrap" : "max-w-full break-words"
-                        } text-right`}
-                      >
-                        {exp.duration}
-                      </span>
-                    )}
-                  </div>
-                  {bullets.length > 0 && (
-                    <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
-                      {bullets.map((bl, bIdx) => (
-                        <li key={bIdx} className={`${d.bodySize} text-neutral-900`}>
-                          {bl.text}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Projects */}
-      {visibleProjects.length > 0 && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Projects</h2>
-          <div>
-            {visibleProjects.map((proj, idx) => {
-              const bullets = (proj.bullets || []).filter((bl) => bl.visible !== false && bl.text);
-              return (
-                <div key={idx} className={idx > 0 ? d.itemGap : ""}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                    <div className={`${d.bodySize} font-bold text-black min-w-0 flex-1`}>
-                      {proj.name}
-                      {proj.techStack && (
-                        <span className={`${d.metaSize} font-normal italic text-neutral-800`}>
-                          {" "}
-                          | {proj.techStack}
+              </section>
+            ) : null,
+          experience:
+            visibleExperience.length > 0 ? (
+              <section key="experience" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Experience</h2>
+                <div>
+                  {visibleExperience.map((exp, idx) => {
+                    const bullets = (exp.bullets || []).filter((bl) => bl.visible !== false && bl.text);
+                    return (
+                      <div key={idx} className={idx > 0 ? d.itemGap : ""}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                          <div className={`${d.bodySize} font-bold text-black min-w-0 flex-1`}>
+                            {exp.role}
+                            {exp.company ? <span className="font-normal"> — {exp.company}</span> : null}
+                            {exp.location ? <span className="font-normal text-neutral-700"> ({exp.location})</span> : null}
+                          </div>
+                          {exp.duration && (
+                            <span
+                              className={`${d.metaSize} font-semibold text-neutral-800 ${
+                                String(exp.duration).length <= 28 ? "shrink-0 whitespace-nowrap" : "max-w-full break-words"
+                              } text-right`}
+                            >
+                              {exp.duration}
+                            </span>
+                          )}
+                        </div>
+                        {bullets.length > 0 && (
+                          <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
+                            {bullets.map((bl, bIdx) => (
+                              <li key={bIdx} className={`${d.bodySize} text-neutral-900`}>
+                                {renderHighlightedText(bl.text, highlightKeywords)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null,
+          projects:
+            visibleProjects.length > 0 ? (
+              <section key="projects" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Projects</h2>
+                <div>
+                  {visibleProjects.map((proj, idx) => {
+                    const bullets = (proj.bullets || []).filter((bl) => bl.visible !== false && bl.text);
+                    return (
+                      <div key={idx} className={idx > 0 ? d.itemGap : ""}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <div className={`${d.bodySize} font-bold text-black min-w-0 flex-1`}>
+                            {proj.name}
+                            {proj.techStack && (
+                              <span className={`${d.metaSize} font-normal italic text-neutral-800`}>
+                                {" "}
+                                | {renderHighlightedText(proj.techStack, highlightKeywords)}
+                              </span>
+                            )}
+                          </div>
+                          {proj.linkUrl && (
+                            <a
+                              href={ensureHref(proj.linkUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={`${d.metaSize} underline text-black shrink-0`}
+                            >
+                              Link
+                            </a>
+                          )}
+                        </div>
+                        {bullets.length > 0 && (
+                          <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
+                            {bullets.map((bl, bIdx) => (
+                              <li key={bIdx} className={`${d.bodySize} text-neutral-900`}>
+                                {renderHighlightedText(bl.text, highlightKeywords)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null,
+          education:
+            visibleEducation.length > 0 ? (
+              <section key="education" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Education</h2>
+                <div className="space-y-1">
+                  {visibleEducation.map((ed, idx) => (
+                    <div key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                      <div className={d.bodySize}>
+                        <span className="font-bold text-black">{ed.degree}</span>
+                        {ed.institution ? <span className="text-neutral-800"> — {ed.institution}</span> : null}
+                        {ed.score ? <span className="text-neutral-700"> ({ed.score})</span> : null}
+                      </div>
+                      {ed.year && (
+                        <span className={`${d.metaSize} font-semibold text-neutral-800 shrink-0`}>
+                          {ed.year}
                         </span>
                       )}
                     </div>
-                    {proj.linkUrl && (
-                      <a
-                        href={ensureHref(proj.linkUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`${d.metaSize} underline text-black shrink-0`}
-                      >
-                        Link
-                      </a>
-                    )}
-                  </div>
-                  {bullets.length > 0 && (
-                    <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
-                      {bullets.map((bl, bIdx) => (
-                        <li key={bIdx} className={`${d.bodySize} text-neutral-900`}>
-                          {bl.text}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              </section>
+            ) : null,
+          certifications:
+            visibleCerts.length > 0 ? (
+              <section key="certifications" className={d.sectionGap}>
+                <h2 className={sectionTitleClass}>Certifications &amp; Highlights</h2>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {visibleCerts.map((c, idx) => (
+                    <li key={idx} className={`${d.bodySize} text-neutral-900`}>
+                      {renderHighlightedText(c.text, highlightKeywords)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null
+        };
 
-      {/* Education */}
-      {visibleEducation.length > 0 && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Education</h2>
-          <div className="space-y-1">
-            {visibleEducation.map((ed, idx) => (
-              <div key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <div className={d.bodySize}>
-                  <span className="font-bold text-black">{ed.degree}</span>
-                  {ed.institution ? <span className="text-neutral-800"> — {ed.institution}</span> : null}
-                  {ed.score ? <span className="text-neutral-700"> ({ed.score})</span> : null}
-                </div>
-                {ed.year && (
-                  <span className={`${d.metaSize} font-semibold text-neutral-800 shrink-0`}>
-                    {ed.year}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Certifications / Highlights */}
-      {visibleCerts.length > 0 && (
-        <section className={d.sectionGap}>
-          <h2 className={sectionTitleClass}>Certifications & Highlights</h2>
-          <ul className="list-disc pl-4 space-y-0.5">
-            {visibleCerts.map((c, idx) => (
-              <li key={idx} className={`${d.bodySize} text-neutral-900`}>
-                {c.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        return order.map((key) => sectionsMap[key]);
+      })()}
     </div>
   );
 });

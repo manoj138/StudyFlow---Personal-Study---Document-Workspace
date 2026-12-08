@@ -18,7 +18,10 @@ import {
   EyeOff,
   Trophy,
   Brain,
-  AlertCircle
+  AlertCircle,
+  ListFilter,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 import {
   getInterviewSetById,
@@ -40,7 +43,9 @@ import {
   Badge,
   Kbd,
   MetricCard,
-  CodeSnippet
+  CodeSnippet,
+  Drawer,
+  ReadinessRing
 } from "../components/ui";
 
 export const InterviewRoomPage = () => {
@@ -64,7 +69,14 @@ export const InterviewRoomPage = () => {
   // Candidate Answer State & Submission
   const [userAnswer, setUserAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
-  const [, setCurrentResult] = useState(null);
+  const [currentResult, setCurrentResult] = useState(null);
+
+  // Navigation Drawer & Zen Focus Mode
+  const [questionDrawerOpen, setQuestionDrawerOpen] = useState(false);
+  const [drawerSearch, setDrawerSearch] = useState("");
+  const [drawerDifficulty, setDrawerDifficulty] = useState("all");
+  const [drawerStatus, setDrawerStatus] = useState("all");
+  const [focusMode, setFocusMode] = useState(false);
 
   // Full Session Results
   const [sessionResults, setSessionResults] = useState({});
@@ -454,14 +466,17 @@ export const InterviewRoomPage = () => {
       <div className="min-h-screen bg-[#08090C] p-4 sm:p-6 lg:p-10 max-w-4xl mx-auto flex items-center justify-center font-sans">
         <Card className="w-full space-y-6 p-4 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-800">
-            <div className="space-y-1">
-              <Badge variant="success" icon={Trophy}>Session Completed</Badge>
-              <h1 className="text-xl font-bold text-zinc-100 tracking-tight">
-                Practice Session Summary
-              </h1>
-              <p className="text-xs text-zinc-400 font-mono">
-                {interviewSet.title} • {interviewSet.topic}
-              </p>
+            <div className="flex items-center gap-4 min-w-0">
+              <ReadinessRing score={avgScore} size={68} />
+              <div className="space-y-1 min-w-0">
+                <Badge variant="success" icon={Trophy}>Session Completed</Badge>
+                <h1 className="text-xl font-bold text-zinc-100 tracking-tight">
+                  Practice Session Summary
+                </h1>
+                <p className="text-xs text-zinc-400 font-mono truncate">
+                  {interviewSet.title} • {interviewSet.topic}
+                </p>
+              </div>
             </div>
             <Button
               variant="outline"
@@ -607,31 +622,53 @@ export const InterviewRoomPage = () => {
         </div>
 
         {/* Center: Command Shortcuts Legend */}
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1 bg-zinc-900 rounded-md border border-zinc-800 text-[11px] font-mono text-zinc-400">
-          <span className="text-zinc-500">Shortcuts:</span>
-          <span className="flex items-center gap-1 text-zinc-300">
-            <Kbd>Space</Kbd> Reveal
-          </span>
-          <span className="text-zinc-700">•</span>
-          <span className="flex items-center gap-1 text-zinc-300">
-            <Kbd>1</Kbd> Again
-          </span>
-          <span className="text-zinc-700">•</span>
-          <span className="flex items-center gap-1 text-zinc-300">
-            <Kbd>2</Kbd> Good
-          </span>
-          <span className="text-zinc-700">•</span>
-          <span className="flex items-center gap-1 text-zinc-300">
-            <Kbd>3</Kbd> Mastered
-          </span>
-          <span className="text-zinc-700">•</span>
-          <span className="flex items-center gap-1 text-zinc-300">
-            <Kbd>→</Kbd> Next
-          </span>
-        </div>
+        {!focusMode && (
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1 bg-zinc-900 rounded-md border border-zinc-800 text-[11px] font-mono text-zinc-400">
+            <span className="text-zinc-500">Shortcuts:</span>
+            <span className="flex items-center gap-1 text-zinc-300">
+              <Kbd>Space</Kbd> Reveal
+            </span>
+            <span className="text-zinc-700">•</span>
+            <span className="flex items-center gap-1 text-zinc-300">
+              <Kbd>1</Kbd> Again
+            </span>
+            <span className="text-zinc-700">•</span>
+            <span className="flex items-center gap-1 text-zinc-300">
+              <Kbd>2</Kbd> Good
+            </span>
+            <span className="text-zinc-700">•</span>
+            <span className="flex items-center gap-1 text-zinc-300">
+              <Kbd>3</Kbd> Mastered
+            </span>
+            <span className="text-zinc-700">•</span>
+            <span className="flex items-center gap-1 text-zinc-300">
+              <Kbd>→</Kbd> Next
+            </span>
+          </div>
+        )}
 
         {/* Right: Practice Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            icon={ListFilter}
+            onClick={() => setQuestionDrawerOpen(true)}
+            title="Browse & Filter Questions"
+          >
+            <span className="hidden md:inline">Questions</span>
+          </Button>
+
+          <Button
+            variant={focusMode ? "indigo" : "ghost"}
+            size="sm"
+            icon={focusMode ? Minimize2 : Maximize2}
+            onClick={() => setFocusMode((prev) => !prev)}
+            title={focusMode ? "Exit Zen Focus" : "Zen Focus Mode"}
+          >
+            <span className="hidden xl:inline">{focusMode ? "Exit Zen" : "Zen"}</span>
+          </Button>
+
           <Button
             variant={enableVoiceMode ? "success" : "outline"}
             size="sm"
@@ -657,15 +694,17 @@ export const InterviewRoomPage = () => {
       </header>
 
       {/* High-Precision Progress Bar */}
-      <div className="w-full h-1 bg-zinc-900">
-        <div
-          className="h-full bg-zinc-200 transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
-        />
-      </div>
+      {!focusMode && (
+        <div className="w-full h-1 bg-zinc-900">
+          <div
+            className="h-full bg-zinc-200 transition-all duration-300"
+            style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
+          />
+        </div>
+      )}
 
       {/* Main Studio Arena */}
-      <main className="flex-1 max-w-4xl mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-5">
+      <main className={`flex-1 mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-5 ${focusMode ? "max-w-3xl flex flex-col justify-center" : "max-w-4xl"}`}>
         {/* QUESTION CARD */}
         <Card className="space-y-4">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
@@ -904,10 +943,201 @@ export const InterviewRoomPage = () => {
                   Submit & Score
                 </Button>
               </div>
+
+              {/* Inline Immediate Voice Evaluation Scorecard */}
+              {currentResult && (
+                <div className="p-4 rounded-lg bg-[#08090C] border border-indigo-500/30 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <ReadinessRing score={currentResult.score} size={64} label="Score" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            currentResult.score >= 75
+                              ? "success"
+                              : currentResult.score >= 50
+                              ? "warning"
+                              : "danger"
+                          }
+                          size="sm"
+                        >
+                          {currentResult.score >= 75
+                            ? "Interview Ready"
+                            : currentResult.score >= 50
+                            ? "Solid Start"
+                            : "Needs More Keywords"}
+                        </Badge>
+                        <span className="text-[11px] font-mono text-zinc-500">
+                          Instant AI + Keyword Evaluation
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                        {currentResult.feedback}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(currentResult.matchedKeywords?.length > 0 || currentResult.missedKeywords?.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/[0.06]">
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase text-emerald-400 block">
+                          Matched Concepts ({currentResult.matchedKeywords?.length || 0})
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {(currentResult.matchedKeywords || []).length > 0 ? (
+                            currentResult.matchedKeywords.map((kw, i) => (
+                              <Badge key={i} variant="success" size="sm">
+                                {kw}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-[11px] text-zinc-500">No target keywords detected yet</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase text-amber-400 block">
+                          Include Next Time ({currentResult.missedKeywords?.length || 0})
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {(currentResult.missedKeywords || []).length > 0 ? (
+                            currentResult.missedKeywords.map((kw, i) => (
+                              <Badge key={i} variant="warning" size="sm">
+                                {kw}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-[11px] text-emerald-400">All key concepts covered!</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
       </main>
+
+      {/* Question Navigator & Filter Drawer */}
+      <Drawer
+        isOpen={questionDrawerOpen}
+        onClose={() => setQuestionDrawerOpen(false)}
+        title={`All Questions (${questions.length})`}
+        icon={ListFilter}
+        width="max-w-lg"
+      >
+        <div className="space-y-4">
+          <input
+            type="text"
+            value={drawerSearch}
+            onChange={(e) => setDrawerSearch(e.target.value)}
+            placeholder="Search question text or category..."
+            className="w-full h-10 sm:h-9 px-3 rounded-md bg-[#08090C] border border-white/[0.1] text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
+          />
+
+          <div className="flex flex-wrap gap-1.5">
+            {["all", "easy", "medium", "hard"].map((diff) => (
+              <button
+                key={diff}
+                type="button"
+                onClick={() => setDrawerDifficulty(diff)}
+                className={`px-2.5 py-1 rounded text-[11px] font-mono capitalize border cursor-pointer ${
+                  drawerDifficulty === diff
+                    ? "bg-indigo-600 border-indigo-500 text-white font-semibold"
+                    : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {diff}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "all", label: "All Status" },
+              { id: "due", label: "Due / Weak" },
+              { id: "mastered", label: "Mastered" },
+              { id: "unreviewed", label: "Unreviewed" }
+            ].map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setDrawerStatus(st.id)}
+                className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                  drawerStatus === st.id
+                    ? "bg-zinc-100 border-zinc-100 text-zinc-950 font-semibold"
+                    : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+            {questions
+              .map((q, idx) => ({ q, idx }))
+              .filter(({ q }) => {
+                const diff = (q.difficulty || "medium").toLowerCase();
+                if (drawerDifficulty !== "all" && diff !== drawerDifficulty) return false;
+
+                const reps = q.repetitions || 0;
+                const isDue = q.nextReviewDate ? new Date(q.nextReviewDate) <= new Date() : false;
+                if (drawerStatus === "mastered" && reps < 2) return false;
+                if (drawerStatus === "due" && !isDue && reps > 0) return false;
+                if (drawerStatus === "unreviewed" && (reps > 0 || sessionResults[q._id])) return false;
+
+                if (drawerSearch.trim()) {
+                  const s = drawerSearch.toLowerCase();
+                  return (
+                    q.question?.toLowerCase().includes(s) ||
+                    q.category?.toLowerCase().includes(s)
+                  );
+                }
+                return true;
+              })
+              .map(({ q, idx }) => (
+                <button
+                  key={q._id || idx}
+                  type="button"
+                  onClick={() => {
+                    setCurrentIndex(idx);
+                    setQuestionDrawerOpen(false);
+                  }}
+                  className={`w-full text-left p-3 rounded-lg border transition-colors space-y-1 cursor-pointer ${
+                    idx === currentIndex
+                      ? "bg-[#1C202C] border-indigo-500/50"
+                      : "bg-[#08090C] border-white/[0.06] hover:border-white/[0.16]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span className="text-indigo-400 font-bold">
+                      Q#{idx + 1} • {q.category || interviewSet.topic}
+                    </span>
+                    <Badge
+                      variant={
+                        q.difficulty === "hard"
+                          ? "danger"
+                          : q.difficulty === "easy"
+                          ? "success"
+                          : "warning"
+                      }
+                      size="sm"
+                    >
+                      {q.difficulty || "medium"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-zinc-200 line-clamp-2 leading-snug">
+                    {getCleanQuestionText(q.question)}
+                  </p>
+                </button>
+              ))}
+          </div>
+        </div>
+      </Drawer>
 
       {/* Bottom Fixed Action Bar */}
       <footer className="bg-[#0E1015] border-t border-white/[0.08] px-3 sm:px-8 py-3 sticky bottom-0 z-20 flex items-center justify-between gap-2 sm:gap-3 shadow-[0_-1px_0_rgba(255,255,255,0.06)]">

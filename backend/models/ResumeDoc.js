@@ -115,6 +115,10 @@ const resumeDocSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    sectionOrder: {
+      type: [String],
+      default: ["summary", "skills", "experience", "projects", "education", "certifications"]
+    },
     skillGroups: [skillGroupSchema],
     experience: [experienceItemSchema],
     projects: [projectItemSchema],

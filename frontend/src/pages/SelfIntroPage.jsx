@@ -23,7 +23,11 @@ import {
   Layers,
   Clock,
   ArrowRight,
-  Gauge
+  Gauge,
+  Play,
+  Pause,
+  RotateCcw,
+  Link2
 } from "lucide-react";
 import {
   generateSelfIntroFromResume,
@@ -37,6 +41,8 @@ import {
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
 import { analyzeSpokenFluency } from "../utils/fluencyCoach";
+import { updateApplyVault, getApplyKitData } from "../services/applyKitService";
+import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -48,7 +54,8 @@ import {
   PageHeader,
   SegmentedTabs,
   ProgressBar,
-  EmptyState
+  EmptyState,
+  ReadinessRing
 } from "../components/ui";
 
 const MAIN_TABS = [
@@ -95,10 +102,19 @@ export const SelfIntroPage = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(0.92);
 
-  // Mic Fluency Coach
+  // Mic Fluency Coach & Practice History
   const [spokenText, setSpokenText] = useState("");
   const [fluencyReport, setFluencyReport] = useState(null);
+  const [practiceHistory, setPracticeHistory] = useState([]);
   const recordStartRef = useRef(null);
+
+  // Teleprompter State
+  const [teleprompterOpen, setTeleprompterOpen] = useState(false);
+  const [teleprompterPlaying, setTeleprompterPlaying] = useState(false);
+  const [teleprompterSpeed, setTeleprompterSpeed] = useState("normal"); // slow | normal | brisk
+  const [teleprompterSecondsLeft, setTeleprompterSecondsLeft] = useState(60);
+  const teleprompterBoxRef = useRef(null);
+  const [syncingVault, setSyncingVault] = useState(false);
 
   // JD Match state
   const [jdTitle, setJdTitle] = useState("");
@@ -124,6 +140,92 @@ export const SelfIntroPage = () => {
       speechEngine.stop();
     };
   }, []);
+
+  // Load practice history from localStorage when activeIntro changes
+  useEffect(() => {
+    if (!activeIntro?._id) {
+      setPracticeHistory([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`studyflow_intro_practice_${activeIntro._id}`);
+      setPracticeHistory(raw ? JSON.parse(raw) : []);
+    } catch {
+      setPracticeHistory([]);
+    }
+  }, [activeIntro?._id]);
+
+  // Reset teleprompter timer when switching script mode
+  useEffect(() => {
+    const targetSec = scriptMode === "short30s" ? 30 : scriptMode === "detailed2m" ? 120 : 60;
+    setTeleprompterSecondsLeft(targetSec);
+    setTeleprompterPlaying(false);
+    if (teleprompterBoxRef.current) {
+      teleprompterBoxRef.current.scrollTop = 0;
+    }
+  }, [scriptMode, activeIntro?._id]);
+
+  // Teleprompter auto-scroll & countdown interval
+  useEffect(() => {
+    if (!teleprompterOpen || !teleprompterPlaying) return;
+    const pxPerTick = teleprompterSpeed === "slow" ? 1 : teleprompterSpeed === "brisk" ? 2.5 : 1.6;
+    const scrollInterval = setInterval(() => {
+      if (teleprompterBoxRef.current) {
+        teleprompterBoxRef.current.scrollTop += pxPerTick;
+      }
+    }, 60);
+    const secInterval = setInterval(() => {
+      setTeleprompterSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => {
+      clearInterval(scrollInterval);
+      clearInterval(secInterval);
+    };
+  }, [teleprompterOpen, teleprompterPlaying, teleprompterSpeed]);
+
+  const savePracticeAttempt = (report) => {
+    if (!activeIntro?._id || !report) return;
+    const entry = {
+      id: Date.now(),
+      scriptMode,
+      wpm: report.wpm,
+      fillerCount: report.fillerCount,
+      coveragePercent: report.coveragePercent,
+      wordCount: report.wordCount,
+      createdAt: new Date().toISOString()
+    };
+    const next = [entry, ...practiceHistory].slice(0, 8);
+    setPracticeHistory(next);
+    try {
+      localStorage.setItem(`studyflow_intro_practice_${activeIntro._id}`, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
+  };
+
+  const handleSyncToApplyVault = async () => {
+    if (!activeIntro) return;
+    try {
+      setSyncingVault(true);
+      const existing = await getApplyKitData().catch(() => null);
+      const prevVault = existing?.vault || {};
+      const ep = activeIntro.extractedProfile || {};
+      await updateApplyVault({
+        ...prevVault,
+        fullName: ep.name || prevVault.fullName || "",
+        location: ep.location || prevVault.location || "",
+        degree: ep.education || prevVault.degree || "",
+        skillsSummary: Array.isArray(ep.skills) && ep.skills.length > 0 ? ep.skills.join(", ") : prevVault.skillsSummary || "",
+        projectHighlight: Array.isArray(ep.projects) && ep.projects.length > 0 ? ep.projects.join(" • ") : prevVault.projectHighlight || "",
+        experienceSummary: activeIntro.targetRole || prevVault.experienceSummary || ""
+      });
+      flashStatus("Synced resume profile & skills to Job Apply Kit Vault!");
+    } catch (err) {
+      setErrorMsg(err.response?.data?.error || "Could not sync to Apply Kit Vault.");
+    } finally {
+      setSyncingVault(false);
+    }
+  };
 
   const flashStatus = (msg) => {
     setStatusMsg(msg);
@@ -289,6 +391,7 @@ export const SelfIntroPage = () => {
         ]
       });
       setFluencyReport(report);
+      savePracticeAttempt(report);
     } else {
       speechEngine.stop();
       setIsSpeaking(false);
@@ -319,6 +422,7 @@ export const SelfIntroPage = () => {
       ]
     });
     setFluencyReport(report);
+    savePracticeAttempt(report);
   };
 
   const handleRunJdMatch = async (e) => {
@@ -385,6 +489,8 @@ export const SelfIntroPage = () => {
           </Button>
         }
       />
+
+      <InterviewJourneyBar activeStep="intro" />
 
       {errorMsg && (
         <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">
@@ -589,9 +695,30 @@ export const SelfIntroPage = () => {
                       </p>
                     </div>
 
-                    <span className="text-[11px] font-mono text-zinc-500">
-                      {activeIntro.resumeFileName}
-                    </span>
+                    <div className="flex flex-col items-start sm:items-end gap-1.5">
+                      <span className="text-[11px] font-mono text-zinc-500">
+                        {activeIntro.resumeFileName}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={Link2}
+                          loading={syncingVault}
+                          onClick={handleSyncToApplyVault}
+                        >
+                          Sync to Apply Vault
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={FileText}
+                          onClick={() => navigate("/resume-builder")}
+                        >
+                          Open ATS Builder
+                        </Button>
+                      </div>
+                    </div>
                   </div>
 
                   {activeIntro.extractedProfile?.skills?.length > 0 && (
@@ -678,14 +805,24 @@ export const SelfIntroPage = () => {
                           </Button>
 
                           {!isEditingScript && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              icon={Edit3}
-                              onClick={startEditCurrentScript}
-                            >
-                              Edit
-                            </Button>
+                            <>
+                              <Button
+                                variant={teleprompterOpen ? "indigo" : "outline"}
+                                size="sm"
+                                icon={Play}
+                                onClick={() => setTeleprompterOpen((prev) => !prev)}
+                              >
+                                {teleprompterOpen ? "Exit Prompter" : "Teleprompter"}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Edit3}
+                                onClick={startEditCurrentScript}
+                              >
+                                Edit
+                              </Button>
+                            </>
                           )}
                         </div>
                       )}
@@ -731,6 +868,54 @@ export const SelfIntroPage = () => {
                             >
                               {savingEdit ? "Saving..." : "Save Script"}
                             </Button>
+                          </div>
+                        </div>
+                      ) : teleprompterOpen ? (
+                        <div className="rounded-xl bg-[#050608] border border-indigo-500/40 overflow-hidden">
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#0E1015] border-b border-white/[0.08]">
+                            <div className="flex items-center gap-2">
+                              <Badge variant={teleprompterSecondsLeft <= 5 ? "danger" : "accent"} size="sm">
+                                {teleprompterSecondsLeft}s Left
+                              </Badge>
+                              <select
+                                value={teleprompterSpeed}
+                                onChange={(e) => setTeleprompterSpeed(e.target.value)}
+                                className="h-7 bg-[#08090C] border border-white/[0.1] rounded px-2 text-[11px] font-mono text-zinc-300"
+                              >
+                                <option value="slow">Slow Pace</option>
+                                <option value="normal">Normal Pace</option>
+                                <option value="brisk">Brisk Pace</option>
+                              </select>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                variant={teleprompterPlaying ? "warning" : "indigo"}
+                                size="sm"
+                                icon={teleprompterPlaying ? Pause : Play}
+                                onClick={() => setTeleprompterPlaying((p) => !p)}
+                              >
+                                {teleprompterPlaying ? "Pause" : "Start Scroll"}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={RotateCcw}
+                                onClick={() => {
+                                  const targetSec = scriptMode === "short30s" ? 30 : scriptMode === "detailed2m" ? 120 : 60;
+                                  setTeleprompterSecondsLeft(targetSec);
+                                  setTeleprompterPlaying(false);
+                                  if (teleprompterBoxRef.current) teleprompterBoxRef.current.scrollTop = 0;
+                                }}
+                                title="Reset Teleprompter"
+                              />
+                            </div>
+                          </div>
+                          <div
+                            ref={teleprompterBoxRef}
+                            className="h-56 sm:h-64 overflow-y-auto p-5 sm:p-7 text-base sm:text-xl font-medium text-white leading-[1.9] tracking-wide whitespace-pre-wrap"
+                          >
+                            {activeScriptText}
+                            <div className="h-24" />
                           </div>
                         </div>
                       ) : (
@@ -807,7 +992,11 @@ export const SelfIntroPage = () => {
                       )}
 
                       {fluencyReport && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 items-stretch">
+                          <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] flex items-center justify-center">
+                            <ReadinessRing score={fluencyReport.coveragePercent} size={58} label="Coverage" />
+                          </div>
+
                           <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08]">
                             <div className="text-[11px] font-mono text-zinc-400">PACE (SPEED)</div>
                             <div className="text-lg font-bold text-indigo-400">
@@ -829,15 +1018,44 @@ export const SelfIntroPage = () => {
                           </div>
 
                           <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08]">
-                            <div className="text-[11px] font-mono text-zinc-400">KEY COVERAGE</div>
+                            <div className="text-[11px] font-mono text-zinc-400">MISSED POINTS</div>
                             <div className="text-lg font-bold text-emerald-400">
-                              {fluencyReport.coveragePercent}%
+                              {fluencyReport.missedPoints.length === 0 ? "0 Missed" : `${fluencyReport.missedPoints.length} Left`}
                             </div>
                             {fluencyReport.missedPoints.length > 0 && (
                               <div className="text-[11px] text-rose-300 mt-0.5 truncate" title={fluencyReport.missedPoints.join(", ")}>
-                                Missed: {fluencyReport.missedPoints.slice(0, 3).join(", ")}
+                                {fluencyReport.missedPoints.slice(0, 3).join(", ")}
                               </div>
                             )}
+                          </div>
+                        </div>
+                      )}
+
+                      {practiceHistory.length > 0 && (
+                        <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-zinc-400">
+                            <span>Recent Speaking Attempts ({practiceHistory.length})</span>
+                            <span>WPM / Coverage Trend</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {practiceHistory.slice(0, 4).map((att) => (
+                              <div
+                                key={att.id}
+                                className="p-2.5 rounded-md bg-[#08090C] border border-white/[0.06] flex items-center justify-between gap-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-mono text-[10px] uppercase text-indigo-400 block">
+                                    {att.scriptMode} • {new Date(att.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                  </span>
+                                  <span className="text-zinc-300 font-mono text-[11px]">
+                                    {att.wpm} WPM • {att.fillerCount} fillers
+                                  </span>
+                                </div>
+                                <Badge variant={att.coveragePercent >= 75 ? "success" : "warning"} size="sm">
+                                  {att.coveragePercent}%
+                                </Badge>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
@@ -1119,19 +1337,14 @@ export const SelfIntroPage = () => {
               {/* TAB 5: ATS RESUME AUDIT */}
               {activeTab === "ats" && (
                 <Card>
-                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
                     <div>
                       <CardTitle>Resume Health & ATS Audit</CardTitle>
                       <CardDescription>
                         Quick diagnostic of strengths and high-impact improvements for your PDF.
                       </CardDescription>
                     </div>
-                    <Badge
-                      variant={(activeIntro.atsAudit?.score || 0) >= 75 ? "success" : "warning"}
-                      size="sm"
-                    >
-                      Score: {activeIntro.atsAudit?.score || 75} / 100
-                    </Badge>
+                    <ReadinessRing score={activeIntro.atsAudit?.score || 75} size={58} label="ATS" />
                   </CardHeader>
                   <CardContent className="space-y-5">
                     <ProgressBar value={activeIntro.atsAudit?.score || 75} />

@@ -16,7 +16,10 @@ import {
   X,
   Brain,
   HelpCircle,
-  Shield
+  Shield,
+  Database,
+  Zap,
+  Clock
 } from "lucide-react";
 import API from "../services/api";
 import {
@@ -24,8 +27,11 @@ import {
   createInterviewFromText,
   createInterviewFromFile,
   createInterviewFromDocument,
-  deleteInterviewSet
+  deleteInterviewSet,
+  seedMernCurriculum,
+  getDailySprint
 } from "../services/interviewService";
+import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -44,6 +50,8 @@ export const InterviewHubPage = () => {
 
   const [sets, setSets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [seedingMern, setSeedingMern] = useState(false);
+  const [sprintInfo, setSprintInfo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("all");
 
@@ -66,7 +74,35 @@ export const InterviewHubPage = () => {
   useEffect(() => {
     loadInterviewSets();
     loadLibraryDocs();
+    loadSprintOverview();
   }, []);
+
+  const loadSprintOverview = async () => {
+    try {
+      const res = await getDailySprint();
+      if (res?.success) setSprintInfo(res);
+    } catch {
+      // Non-blocking sprint overview
+    }
+  };
+
+  const handleSeedMern = async () => {
+    try {
+      setSeedingMern(true);
+      const res = await seedMernCurriculum();
+      if (res?.success) {
+        await loadInterviewSets();
+        await loadSprintOverview();
+        if (res.interviewSet?._id) {
+          navigate(`/interview/${res.interviewSet._id}`);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to seed MERN curriculum:", err);
+    } finally {
+      setSeedingMern(false);
+    }
+  };
 
   const loadInterviewSets = async () => {
     try {
@@ -202,20 +238,14 @@ export const InterviewHubPage = () => {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
-              icon={Shield}
-              onClick={() => navigate("/calm-interview")}
+              icon={Database}
+              loading={seedingMern}
+              onClick={handleSeedMern}
+              title="Load 250 MERN Technical Questions"
             >
-              Calm Coach
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={FileText}
-              onClick={() => navigate("/self-intro")}
-            >
-              Resume Self-Intro
+              Seed 250 MERN
             </Button>
             <Button
               variant="indigo"
@@ -231,6 +261,51 @@ export const InterviewHubPage = () => {
           </div>
         }
       />
+
+      {/* Unified 5-Step Interview Prep Journey */}
+      <InterviewJourneyBar activeStep="interview" />
+
+      {/* Today's 15-Min Guided Interview Drill Strip */}
+      <Card className="border-indigo-500/25 bg-gradient-to-r from-[#0E1015] via-[#121521] to-[#0E1015]">
+        <CardContent className="py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="accent" size="sm" icon={Zap}>
+                Today&apos;s 15-Min Interview Drill
+              </Badge>
+              <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1">
+                <Clock size={12} />
+                {sprintInfo?.stats?.dueCount || 0} Due Q&As • {sprintInfo?.stats?.readinessScore || bestOverallScore}% Readiness
+              </span>
+            </div>
+            <p className="text-xs text-zinc-300">
+              Start with 60s Calm Warm-Up, polish 1 spoken answer, then clear today&apos;s priority technical recall cards.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Shield}
+              onClick={() => navigate("/calm-interview")}
+            >
+              60s Calm Reset
+            </Button>
+            <Button
+              variant="indigo"
+              size="sm"
+              icon={Play}
+              onClick={() => {
+                const targetSetId = sprintInfo?.sprintQuestions?.[0]?.setId || sets[0]?._id;
+                if (targetSetId) navigate(`/interview/${targetSetId}`);
+                else handleSeedMern();
+              }}
+            >
+              {sets.length > 0 ? "Launch Today's Drill" : "Seed & Start Drill"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -309,17 +384,28 @@ export const InterviewHubPage = () => {
           <CardDescription>
             Upload your technical PDF, paste notes, or load the official MERN guide to start practicing.
           </CardDescription>
-          <Button
-            variant="primary"
-            size="sm"
-            icon={Plus}
-            onClick={() => {
-              resetCreateForm();
-              setIsCreateOpen(true);
-            }}
-          >
-            Create Interview Set
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Database}
+              loading={seedingMern}
+              onClick={handleSeedMern}
+            >
+              Load 250 MERN Bank
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              onClick={() => {
+                resetCreateForm();
+                setIsCreateOpen(true);
+              }}
+            >
+              Create Interview Set
+            </Button>
+          </div>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

@@ -25,6 +25,7 @@ import {
   deleteResumeVariant
 } from "../services/resumeBuilderService";
 import { AtsResumeSheet } from "../components/resume/AtsResumeSheet";
+import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -36,6 +37,24 @@ import {
   PageHeader,
   SegmentedTabs
 } from "../components/ui";
+
+const DEFAULT_SECTION_ORDER = [
+  "summary",
+  "skills",
+  "experience",
+  "projects",
+  "education",
+  "certifications"
+];
+
+const SECTION_LABELS = {
+  summary: "Professional Summary",
+  skills: "Technical Skills",
+  experience: "Work Experience",
+  projects: "Projects",
+  education: "Education",
+  certifications: "Certifications & Highlights"
+};
 
 const EDITOR_TABS = [
   { id: "basics", label: "Basics" },
@@ -80,6 +99,7 @@ export const ResumeBuilderPage = () => {
   const [jdText, setJdText] = useState("");
   const [tailoring, setTailoring] = useState(false);
   const [jdAnalysis, setJdAnalysis] = useState(null);
+  const [highlightJdKeywords, setHighlightJdKeywords] = useState(true);
 
   // Live 1-page fit calculation & responsive preview scaling
   const sheetRef = useRef(null);
@@ -362,6 +382,8 @@ export const ResumeBuilderPage = () => {
           }
         />
 
+        <InterviewJourneyBar activeStep="resume" />
+
         {errorMsg && (
           <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">
             <span>{errorMsg}</span>
@@ -626,6 +648,69 @@ export const ResumeBuilderPage = () => {
                         onChange={(e) => updateDraft((p) => ({ ...p, summary: e.target.value }))}
                         className="w-full bg-[#08090C] border border-white/[0.1] rounded p-2.5 text-xs text-white leading-relaxed"
                       />
+                    </div>
+
+                    {/* Section Reordering Control */}
+                    <div className="pt-2 border-t border-white/[0.08] space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-[11px] font-mono uppercase text-zinc-400">
+                          Section Order (Top → Bottom)
+                        </label>
+                        <span className="text-[10px] font-mono text-zinc-500">
+                          Move Projects/Skills higher for fresher roles
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(Array.isArray(draft.sectionOrder) && draft.sectionOrder.length > 0
+                          ? draft.sectionOrder
+                          : DEFAULT_SECTION_ORDER
+                        ).map((secKey, idx, arr) => (
+                          <div
+                            key={secKey}
+                            className="px-2.5 py-1.5 rounded bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="font-medium text-zinc-200 truncate">
+                              {idx + 1}. {SECTION_LABELS[secKey] || secKey}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  updateDraft((p) => {
+                                    const base =
+                                      Array.isArray(p.sectionOrder) && p.sectionOrder.length > 0
+                                        ? p.sectionOrder
+                                        : DEFAULT_SECTION_ORDER;
+                                    return { ...p, sectionOrder: moveArrayItem(base, idx, -1) };
+                                  })
+                                }
+                                className="p-1 text-zinc-400 hover:text-white disabled:opacity-30"
+                                title="Move Section Up"
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === arr.length - 1}
+                                onClick={() =>
+                                  updateDraft((p) => {
+                                    const base =
+                                      Array.isArray(p.sectionOrder) && p.sectionOrder.length > 0
+                                        ? p.sectionOrder
+                                        : DEFAULT_SECTION_ORDER;
+                                    return { ...p, sectionOrder: moveArrayItem(base, idx, 1) };
+                                  })
+                                }
+                                className="p-1 text-zinc-400 hover:text-white disabled:opacity-30"
+                                title="Move Section Down"
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1403,6 +1488,21 @@ export const ResumeBuilderPage = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {jdAnalysis?.matchedKeywords?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setHighlightJdKeywords((prev) => !prev)}
+                    className={`h-8 px-2.5 rounded border text-[11px] font-mono transition-colors cursor-pointer ${
+                      highlightJdKeywords
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                        : "bg-[#08090C] border-white/[0.1] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                    title="Highlight JD matched keywords on preview (hidden in PDF)"
+                  >
+                    {highlightJdKeywords ? "JD Highlights: ON" : "JD Highlights: OFF"}
+                  </button>
+                )}
+
                 <select
                   value={draft.templateStyle || "classic"}
                   onChange={(e) => updateDraft((p) => ({ ...p, templateStyle: e.target.value }))}
@@ -1439,7 +1539,11 @@ export const ResumeBuilderPage = () => {
                     transform: `scale(${previewScale})`
                   }}
                 >
-                  <AtsResumeSheet ref={sheetRef} resume={draft} />
+                  <AtsResumeSheet
+                    ref={sheetRef}
+                    resume={draft}
+                    highlightKeywords={highlightJdKeywords ? jdAnalysis?.matchedKeywords || [] : []}
+                  />
                 </div>
               </div>
             </div>

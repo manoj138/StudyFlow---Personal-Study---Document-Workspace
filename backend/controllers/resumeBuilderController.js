@@ -143,6 +143,7 @@ export const updateResume = async (req, res, next) => {
       "basics",
       "summary",
       "showSummary",
+      "sectionOrder",
       "skillGroups",
       "experience",
       "projects",

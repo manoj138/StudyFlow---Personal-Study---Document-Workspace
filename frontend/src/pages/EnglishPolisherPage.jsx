@@ -14,7 +14,8 @@ import {
   ArrowRight,
   Search,
   CheckCircle2,
-  MessageSquare
+  MessageSquare,
+  Headphones
 } from "lucide-react";
 import {
   getDailyPolisherContext,
@@ -24,6 +25,7 @@ import {
 } from "../services/englishPolisherService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
+import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -33,8 +35,53 @@ import {
   CardContent,
   Badge,
   PageHeader,
-  MetricCard
+  MetricCard,
+  ReadinessRing
 } from "../components/ui";
+
+const computeWordDiff = (original = "", improved = "") => {
+  const a = String(original).trim().split(/\s+/).filter(Boolean);
+  const b = String(improved).trim().split(/\s+/).filter(Boolean);
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      if (a[i].toLowerCase().replace(/[^a-z0-9]/g, "") === b[j].toLowerCase().replace(/[^a-z0-9]/g, "")) {
+        dp[i][j] = 1 + dp[i + 1][j + 1];
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+  }
+  const tokens = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i].toLowerCase().replace(/[^a-z0-9]/g, "") === b[j].toLowerCase().replace(/[^a-z0-9]/g, "")) {
+      tokens.push({ type: "same", text: b[j] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      tokens.push({ type: "del", text: a[i] });
+      i++;
+    } else {
+      tokens.push({ type: "add", text: b[j] });
+      j++;
+    }
+  }
+  while (i < m) tokens.push({ type: "del", text: a[i++] });
+  while (j < n) tokens.push({ type: "add", text: b[j++] });
+  return tokens;
+};
+
+const computeShadowAccuracy = (target = "", spoken = "") => {
+  const targetWords = String(target).toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean);
+  const spokenSet = new Set(String(spoken).toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean));
+  if (targetWords.length === 0 || spokenSet.size === 0) return 0;
+  const matched = targetWords.filter((w) => spokenSet.has(w)).length;
+  return Math.round((matched / targetWords.length) * 100);
+};
 
 export const EnglishPolisherPage = () => {
   const [topicOffset, setTopicOffset] = useState(0);
@@ -59,9 +106,11 @@ export const EnglishPolisherPage = () => {
   const [speechRate, setSpeechRate] = useState(0.9);
   const [historySearch, setHistorySearch] = useState("");
 
-  // Repeat-to-verify Mic state
+  // Repeat-to-verify & Shadowing Mic state
   const [activeMicTarget, setActiveMicTarget] = useState("input"); // "input" | "repeat"
   const [repeatTranscript, setRepeatTranscript] = useState("");
+  const [shadowStage, setShadowStage] = useState("idle"); // idle | listening_ai | beat | speaking
+  const [shadowBeat, setShadowBeat] = useState(3);
 
   const {
     isListening,
@@ -133,6 +182,44 @@ export const EnglishPolisherPage = () => {
       setRepeatTranscript("");
     }
     startListening();
+  };
+
+  const handleStartShadowing = () => {
+    if (!result?.easyEnglish) return;
+    stopListening();
+    speechEngine.stop();
+    resetTranscript();
+    setRepeatTranscript("");
+    setActiveMicTarget("repeat");
+
+    const startBeatCountdown = () => {
+      setIsSpeaking(false);
+      setShadowStage("beat");
+      setShadowBeat(3);
+      let count = 3;
+      const timer = setInterval(() => {
+        count -= 1;
+        if (count <= 0) {
+          clearInterval(timer);
+          setShadowStage("speaking");
+          startListening();
+        } else {
+          setShadowBeat(count);
+        }
+      }, 900);
+    };
+
+    if (speechEngine.isSupported) {
+      setShadowStage("listening_ai");
+      setIsSpeaking(true);
+      speechEngine.speak(result.easyEnglish, {
+        rate: speechRate,
+        onEnd: startBeatCountdown,
+        onError: startBeatCountdown
+      });
+    } else {
+      startBeatCountdown();
+    }
   };
 
   const handlePolish = async (e) => {
@@ -228,6 +315,8 @@ export const EnglishPolisherPage = () => {
         description="Speak or type your natural broken English — StudyFlow turns it into simple, grammatically correct, interview-ready English with clear explanations."
         badge="Spoken English"
       />
+
+      <InterviewJourneyBar activeStep="english" />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
@@ -501,6 +590,32 @@ export const EnglishPolisherPage = () => {
               </div>
             </div>
 
+            {/* Inline Word-Level Diff View */}
+            {result.originalText && result.easyEnglish && (
+              <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-1.5">
+                <span className="text-[11px] font-mono uppercase text-cyan-400 block">
+                  Word-by-Word Changes (Inline Diff)
+                </span>
+                <p className="text-xs sm:text-sm leading-relaxed flex flex-wrap gap-x-1.5 gap-y-1">
+                  {computeWordDiff(result.originalText, result.easyEnglish).map((tok, i) =>
+                    tok.type === "del" ? (
+                      <span key={i} className="bg-rose-500/15 text-rose-300 line-through px-1 rounded">
+                        {tok.text}
+                      </span>
+                    ) : tok.type === "add" ? (
+                      <span key={i} className="bg-emerald-500/15 text-emerald-300 font-medium px-1 rounded">
+                        {tok.text}
+                      </span>
+                    ) : (
+                      <span key={i} className="text-zinc-300">
+                        {tok.text}
+                      </span>
+                    )
+                  )}
+                </p>
+              </div>
+            )}
+
             {/* Slightly Sharper Pro Option */}
             {result.proEnglish && result.proEnglish !== result.easyEnglish && (
               <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -559,31 +674,68 @@ export const EnglishPolisherPage = () => {
               )}
             </div>
 
-            {/* Repeat Aloud Verification */}
-            <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1 flex-1">
-                <div className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>Now speak the improved sentence aloud for practice</span>
-                </div>
-                {repeatTranscript && (
-                  <p className="text-xs text-emerald-300 font-mono">
-                    You repeated: "{repeatTranscript}"
+            {/* Repeat Aloud & Shadowing Drill Verification */}
+            <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 flex-1 min-w-0">
+                  <div className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                    <span>Shadowing & Repeat Aloud Drill</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    {shadowStage === "listening_ai"
+                      ? "Listen carefully to the AI pronunciation..."
+                      : shadowStage === "beat"
+                      ? `Get ready to speak in ${shadowBeat}...`
+                      : shadowStage === "speaking" && isListening
+                      ? "Mic is live — repeat the polished sentence now!"
+                      : "Hear the sentence, follow the 3-2-1 beat, and match the pronunciation."}
                   </p>
-                )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    variant="indigo"
+                    size="sm"
+                    icon={Headphones}
+                    disabled={shadowStage === "listening_ai" || shadowStage === "beat"}
+                    onClick={handleStartShadowing}
+                  >
+                    {shadowStage === "beat" ? `Speak in ${shadowBeat}...` : "Shadowing (3s Beat)"}
+                  </Button>
+                  <Button
+                    variant={isListening && activeMicTarget === "repeat" ? "danger" : "secondary"}
+                    size="sm"
+                    icon={isListening && activeMicTarget === "repeat" ? MicOff : Mic}
+                    onClick={() => {
+                      setShadowStage("idle");
+                      handleToggleMic("repeat");
+                    }}
+                  >
+                    {isListening && activeMicTarget === "repeat"
+                      ? "Stop Repeat"
+                      : "Repeat with Mic"}
+                  </Button>
+                </div>
               </div>
 
-              <Button
-                variant={isListening && activeMicTarget === "repeat" ? "danger" : "secondary"}
-                size="sm"
-                icon={isListening && activeMicTarget === "repeat" ? MicOff : Mic}
-                onClick={() => handleToggleMic("repeat")}
-                className="shrink-0"
-              >
-                {isListening && activeMicTarget === "repeat"
-                  ? "Stop Repeat"
-                  : "Repeat with Mic"}
-              </Button>
+              {repeatTranscript && (
+                <div className="p-3 rounded-lg bg-[#0E1015] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <span className="text-[10px] font-mono uppercase text-zinc-500">
+                      Your Spoken Repeat
+                    </span>
+                    <p className="text-xs sm:text-sm text-emerald-300 font-mono break-words">
+                      "{repeatTranscript}"
+                    </p>
+                  </div>
+                  <ReadinessRing
+                    score={computeShadowAccuracy(result.easyEnglish, repeatTranscript)}
+                    size={54}
+                    label="Match"
+                  />
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

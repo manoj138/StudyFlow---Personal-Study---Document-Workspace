@@ -246,6 +246,15 @@ code.studyflow-inline-code,
   color: #c084fc !important;
 }
 
+/* Resume Builder Screen-Only Matched JD Keyword Highlight */
+.ats-kw-highlight {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: inherit;
+  border-bottom: 1.5px solid #10b981;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
 /* Annotation Marks */
 .studyflow-mark-yellow {
   background-color: rgba(251, 191, 36, 0.25) !important;
@@ -325,5 +334,11 @@ code.studyflow-inline-code,
     overflow: hidden !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  .ats-kw-highlight {
+    background-color: transparent !important;
+    border-bottom: none !important;
+    padding: 0 !important;
   }
 }

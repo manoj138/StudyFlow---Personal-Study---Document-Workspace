@@ -18,11 +18,14 @@ import {
   Layers,
   Copy,
   Check,
-  Shuffle
+  Shuffle,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 import { getCalmDrillPack, submitCalmCoachSession } from "../services/calmCoachService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
+import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -34,7 +37,8 @@ import {
   PageHeader,
   SegmentedTabs,
   MetricCard,
-  ProgressBar
+  ProgressBar,
+  ReadinessRing
 } from "../components/ui";
 
 const COACH_TABS = [
@@ -101,6 +105,10 @@ export const CalmInterviewPage = () => {
   const [showFormulaBoxes, setShowFormulaBoxes] = useState(false);
   const [drillReviewResult, setDrillReviewResult] = useState(null);
   const [savingDrill, setSavingDrill] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [curveballMode, setCurveballMode] = useState(false);
+  const [curveballActive, setCurveballActive] = useState(false);
+  const [curveballSecLeft, setCurveballSecLeft] = useState(10);
 
   // ---------------------------
   // TAB 3: NON-STOP 3-Q SIMULATOR
@@ -308,6 +316,8 @@ export const CalmInterviewPage = () => {
     setShowStarterCue(false);
     setShowFormulaBoxes(false);
     setDrillReviewResult(null);
+    setCurveballActive(false);
+    setCurveballSecLeft(10);
 
     if (speechEngine.isSupported) {
       setDrillStage("ai_speaking");
@@ -325,6 +335,24 @@ export const CalmInterviewPage = () => {
       beginDrillCountdownAndMic();
     }
   };
+
+  // Curveball 10s Interrupt Trigger & Countdown during Freeze Drill active_speaking
+  useEffect(() => {
+    if (!curveballMode || drillStage !== "active_speaking" || curveballActive) return;
+    const trigger = setTimeout(() => {
+      setCurveballActive(true);
+      setCurveballSecLeft(10);
+    }, 8000);
+    return () => clearTimeout(trigger);
+  }, [curveballMode, drillStage, curveballActive]);
+
+  useEffect(() => {
+    if (!curveballActive || drillStage !== "active_speaking") return;
+    const timer = setInterval(() => {
+      setCurveballSecLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [curveballActive, drillStage]);
 
   const handleFinishFreezeDrill = async () => {
     stopListening();
@@ -538,9 +566,22 @@ export const CalmInterviewPage = () => {
         title="Calm Interview Coach (Anti-Panic Studio)"
         description="Stop freezing or going blank in interviews. Train your 5-second start reflex, use 3-step answer formulas, master rescue phrases, and calm your mind before real calls."
         badge="Anti-Panic Training"
+        actions={
+          <Button
+            variant={focusMode ? "indigo" : "outline"}
+            size="sm"
+            icon={focusMode ? Minimize2 : Maximize2}
+            onClick={() => setFocusMode((prev) => !prev)}
+          >
+            {focusMode ? "Exit Zen Focus" : "Zen Focus Mode"}
+          </Button>
+        }
       />
 
+      {!focusMode && <InterviewJourneyBar activeStep="calm" />}
+
       {/* Metrics Strip */}
+      {!focusMode && (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <MetricCard
           label="Peak Calmness Score"
@@ -562,6 +603,7 @@ export const CalmInterviewPage = () => {
           className="col-span-2 sm:col-span-1"
         />
       </div>
+      )}
 
       {errorMsg && (
         <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">
@@ -742,6 +784,15 @@ export const CalmInterviewPage = () => {
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
+                  variant={curveballMode ? "warning" : "outline"}
+                  size="sm"
+                  icon={Zap}
+                  onClick={() => setCurveballMode((prev) => !prev)}
+                  title="Simulate HR interrupting mid-answer with a 10s wrap-up"
+                >
+                  {curveballMode ? "Curveball: ON" : "Curveball: OFF"}
+                </Button>
+                <Button
                   variant="ghost"
                   size="sm"
                   icon={Shuffle}
@@ -855,6 +906,17 @@ export const CalmInterviewPage = () => {
                   </div>
 
                   {/* Lifeline Starter Hint (appears after ~3.5s silence or manual click) */}
+                  {curveballActive && (
+                    <div className="p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 animate-pulse">
+                      <span className="text-xs sm:text-sm font-bold text-rose-200">
+                        ⚡ HR Curveball Interrupt: &ldquo;Summarize your main point in {curveballSecLeft} seconds!&rdquo;
+                      </span>
+                      <Badge variant="danger" size="sm">
+                        {curveballSecLeft}s Wrap-up
+                      </Badge>
+                    </div>
+                  )}
+
                   {showStarterCue && (
                     <div className="p-3.5 rounded-lg bg-amber-500/[0.06] border border-amber-500/30 space-y-1.5">
                       <div className="text-[11px] font-mono uppercase text-amber-400 font-bold">
@@ -1115,14 +1177,17 @@ export const CalmInterviewPage = () => {
             <div className="space-y-4">
               <Card className="border-emerald-500/30">
                 <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <Badge variant="success" size="sm">
-                      Simulation Complete
-                    </Badge>
-                    <CardTitle className="mt-1.5 text-xl">
-                      Calmness Score: {simFinalSession.calmnessScore}% • Avg Start:{" "}
-                      {simFinalSession.avgReactionTimeSec}s
-                    </CardTitle>
+                  <div className="flex items-center gap-4 min-w-0">
+                    <ReadinessRing score={simFinalSession.calmnessScore} size={62} />
+                    <div className="min-w-0">
+                      <Badge variant="success" size="sm">
+                        Simulation Complete
+                      </Badge>
+                      <CardTitle className="mt-1.5 text-lg sm:text-xl">
+                        Calmness Score: {simFinalSession.calmnessScore}% • Avg Start:{" "}
+                        {simFinalSession.avgReactionTimeSec}s
+                      </CardTitle>
+                    </div>
                   </div>
                   <Button variant="indigo" size="sm" icon={RotateCcw} onClick={startSimulatorRound}>
                     Run Another 3-Q Round
@@ -1216,6 +1281,45 @@ export const CalmInterviewPage = () => {
             </Card>
           ))}
         </div>
+      )}
+      {/* Recent Pressure Sessions & Trend */}
+      {!focusMode && recentSessions.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+            <div>
+              <CardTitle className="text-sm font-semibold">
+                Recent Pressure Sessions &amp; Reaction Trend ({recentSessions.length})
+              </CardTitle>
+              <CardDescription>
+                Track your calmness score and sub-5-second start speed across drills.
+              </CardDescription>
+            </div>
+            <Badge variant="neutral" size="sm">History</Badge>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {recentSessions.slice(0, 6).map((sess, idx) => (
+              <div
+                key={sess._id || idx}
+                className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant={sess.mode === "simulator" ? "accent" : "neutral"} size="sm">
+                      {sess.mode === "simulator" ? "3-Q Sim" : "5s Drill"}
+                    </Badge>
+                    <span className="text-[10px] font-mono text-zinc-500">
+                      {sess.createdAt ? new Date(sess.createdAt).toLocaleDateString() : "Recent"}
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono text-zinc-300">
+                    Start: <strong>{sess.avgReactionTimeSec || 0}s</strong>
+                  </div>
+                </div>
+                <ReadinessRing score={sess.calmnessScore || 0} size={46} strokeWidth={4} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
     </div>
   );
