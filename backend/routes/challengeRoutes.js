@@ -4,13 +4,19 @@ import { upload } from "../middleware/uploadMiddleware.js";
 import {
   createFromPrompt,
   createFromFile,
+  createFromDocument,
   seedDemoRoadmap,
   getChallenges,
   getChallengeById,
   toggleSubTask,
   addDaySubTask,
   deleteDaySubTask,
+  updateDayDetails,
+  addRoadmapDay,
+  carryForwardDayTasks,
   linkDayResource,
+  toggleArchiveChallenge,
+  cloneChallenge,
   deleteChallenge
 } from "../controllers/challengeController.js";
 
@@ -22,15 +28,21 @@ router.use(protect);
 // Creation Endpoints
 router.post("/create-prompt", createFromPrompt);
 router.post("/create-file", upload.single("file"), createFromFile);
+router.post("/create-document", createFromDocument);
 router.post("/seed-demo", seedDemoRoadmap);
 
 // Management Endpoints
 router.get("/", getChallenges);
 router.get("/:id", getChallengeById);
 router.patch("/:id/task-toggle", toggleSubTask);
+router.post("/:id/days", addRoadmapDay);
+router.patch("/:id/days/:dayNumber", updateDayDetails);
 router.post("/:id/days/:dayNumber/tasks", addDaySubTask);
 router.delete("/:id/days/:dayNumber/tasks/:taskId", deleteDaySubTask);
+router.post("/:id/days/:dayNumber/carry-forward", carryForwardDayTasks);
 router.patch("/:id/days/:dayNumber/link", linkDayResource);
+router.patch("/:id/archive", toggleArchiveChallenge);
+router.post("/:id/clone", cloneChallenge);
 router.delete("/:id", deleteChallenge);
 
 export default router;

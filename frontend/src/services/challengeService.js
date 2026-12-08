@@ -41,6 +41,42 @@ export const createChallengeFromFile = async (formData) => {
   return response.data;
 };
 
+export const createChallengeFromDocument = async ({ documentId, durationDays, dailyHours, targetGoal, title }) => {
+  const response = await API.post("/challenges/create-document", {
+    documentId,
+    durationDays,
+    dailyHours,
+    targetGoal,
+    title
+  });
+  return response.data;
+};
+
+export const updateDayDetails = async (challengeId, dayNumber, payload) => {
+  const response = await API.patch(`/challenges/${challengeId}/days/${dayNumber}`, payload);
+  return response.data;
+};
+
+export const addRoadmapDay = async (challengeId, payload) => {
+  const response = await API.post(`/challenges/${challengeId}/days`, payload);
+  return response.data;
+};
+
+export const carryForwardDayTasks = async (challengeId, dayNumber) => {
+  const response = await API.post(`/challenges/${challengeId}/days/${dayNumber}/carry-forward`);
+  return response.data;
+};
+
+export const toggleArchiveChallenge = async (challengeId) => {
+  const response = await API.patch(`/challenges/${challengeId}/archive`);
+  return response.data;
+};
+
+export const cloneChallenge = async (challengeId) => {
+  const response = await API.post(`/challenges/${challengeId}/clone`);
+  return response.data;
+};
+
 /**
  * Seed the exact 30-Day Developer Roadmap from the user's uploaded image
  */

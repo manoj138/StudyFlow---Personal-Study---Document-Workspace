@@ -10,12 +10,17 @@ import {
   Trash2,
   Layers,
   Target,
-  BookOpen
+  Flame,
+  Copy,
+  Archive,
+  ArchiveRestore
 } from "lucide-react";
 import {
   getChallenges,
   deleteChallenge,
-  seedDemoRoadmap
+  seedDemoRoadmap,
+  cloneChallenge,
+  toggleArchiveChallenge
 } from "../services/challengeService";
 import { CreateChallengeModal } from "../components/challenge/CreateChallengeModal";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
@@ -29,6 +34,7 @@ import {
   MetricCard,
   PageHeader,
   SearchInput,
+  SegmentedTabs,
   ProgressBar,
   EmptyState,
   ConfirmModal
@@ -42,6 +48,7 @@ export const ChallengeHubPage = () => {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("active"); // "all" | "active" | "completed" | "archived"
   const [seeding, setSeeding] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -86,6 +93,32 @@ export const ChallengeHubPage = () => {
     }
   };
 
+  const handleClone = async (e, id) => {
+    e.stopPropagation();
+    try {
+      const res = await cloneChallenge(id);
+      if (res?.success && res.roadmap) {
+        setChallenges((prev) => [res.roadmap, ...prev]);
+        toast.success(res.message || "Cloned roadmap!");
+      }
+    } catch (err) {
+      toast.error("Could not clone roadmap.");
+    }
+  };
+
+  const handleArchiveToggle = async (e, id) => {
+    e.stopPropagation();
+    try {
+      const res = await toggleArchiveChallenge(id);
+      if (res?.success && res.challenge) {
+        setChallenges((prev) => prev.map((c) => (c._id === id ? res.challenge : c)));
+        toast.success(res.message || "Updated roadmap status.");
+      }
+    } catch (err) {
+      toast.error("Could not update roadmap status.");
+    }
+  };
+
   const handleSeedTemplate = async () => {
     try {
       setSeeding(true);
@@ -102,17 +135,29 @@ export const ChallengeHubPage = () => {
     }
   };
 
-  const totalChallenges = challenges.length;
-  const completedTasks = challenges.reduce((sum, c) => sum + (c.completedTasks || 0), 0);
-  const totalTasks = challenges.reduce((sum, c) => sum + (c.totalTasks || 0), 0);
-  const completedChallenges = challenges.filter((c) => c.status === "completed").length;
+  const nonArchived = challenges.filter((c) => c.status !== "archived");
+  const totalChallenges = nonArchived.length;
+  const completedTasks = nonArchived.reduce((sum, c) => sum + (c.completedTasks || 0), 0);
+  const totalTasks = nonArchived.reduce((sum, c) => sum + (c.totalTasks || 0), 0);
   const overallCompletion = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const bestStreak = challenges.reduce((max, c) => Math.max(max, c.currentStreakDays || 0), 0);
 
-  const filtered = challenges.filter(
-    (c) =>
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.subtitle?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const statusTabs = [
+    { id: "active", label: "Active", count: challenges.filter((c) => c.status === "active").length },
+    { id: "completed", label: "Completed", count: challenges.filter((c) => c.status === "completed").length },
+    { id: "archived", label: "Archived", count: challenges.filter((c) => c.status === "archived").length },
+    { id: "all", label: "All", count: challenges.length }
+  ];
+
+  const filtered = challenges.filter((c) => {
+    if (statusFilter !== "all" && c.status !== statusFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      c.title.toLowerCase().includes(q) ||
+      c.subtitle?.toLowerCase().includes(q)
+    );
+  });
 
   if (loading) {
     return <DocumentScannerLoader message="Loading Study Challenges & Roadmaps..." fullScreen={false} />;
@@ -123,7 +168,7 @@ export const ChallengeHubPage = () => {
       <PageHeader
         breadcrumb="STUDYFLOW // STUDY ROADMAPS"
         title="Study Challenge & Roadmap Hub"
-        description="Transform any syllabus, text, or PDF into an interactive day-by-day developer roadmap with checkable tasks and linked study resources."
+        description="Transform any syllabus, prompt, or Library document into an interactive day-by-day roadmap with task carry-forward, streaks, and linked resources."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -153,7 +198,7 @@ export const ChallengeHubPage = () => {
           label="Active Roadmaps"
           value={totalChallenges}
           subtext="Structured Plans"
-          icon={BookOpen}
+          icon={CalendarCheck}
         />
         <MetricCard
           label="Tasks Done"
@@ -164,20 +209,21 @@ export const ChallengeHubPage = () => {
         <MetricCard
           label="Overall Progress"
           value={`${overallCompletion}%`}
-          subtext="Across All Plans"
+          subtext="Across Active Plans"
           icon={Target}
         />
         <MetricCard
-          label="Completed Plans"
-          value={completedChallenges}
-          subtext="100% Finished"
-          icon={Trophy}
+          label="Best Study Streak"
+          value={`${bestStreak}d`}
+          subtext="Consecutive Days"
+          icon={Flame}
         />
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="w-full sm:w-80">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <SegmentedTabs tabs={statusTabs} activeTab={statusFilter} onChange={setStatusFilter} />
+        <div className="w-full lg:w-80">
           <SearchInput
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -185,17 +231,14 @@ export const ChallengeHubPage = () => {
             placeholder="Search roadmaps or tech stack..."
           />
         </div>
-        <span className="text-xs font-mono text-zinc-500 self-end sm:self-auto">
-          Showing {filtered.length} of {challenges.length} roadmap{challenges.length !== 1 ? "s" : ""}
-        </span>
       </div>
 
       {/* Roadmaps Grid */}
       {filtered.length === 0 ? (
         <EmptyState
           icon={CalendarCheck}
-          title={searchQuery ? "No matching roadmaps" : "No Study Roadmaps Yet"}
-          description="Create a custom roadmap from a prompt or syllabus PDF, or load the 30-Day Full Stack Developer template."
+          title={searchQuery ? "No matching roadmaps" : `No ${statusFilter === "all" ? "" : statusFilter + " "}Roadmaps`}
+          description="Create a roadmap from a prompt, syllabus PDF, or Library document, or load the 30-Day Developer template."
           actionLabel="Create New Roadmap"
           actionIcon={Plus}
           actionVariant="indigo"
@@ -213,17 +256,42 @@ export const ChallengeHubPage = () => {
                 className="flex flex-col justify-between overflow-hidden"
               >
                 <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
-                  <Badge variant="accent" size="sm">
-                    {item.durationDays} Days
-                  </Badge>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={Trash2}
-                    onClick={(e) => handleDelete(e, item._id)}
-                    title="Delete Challenge"
-                    className="text-zinc-500 hover:text-rose-400 h-7 w-7 p-0"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="accent" size="sm">
+                      {item.durationDays} Days
+                    </Badge>
+                    {(item.currentStreakDays || 0) > 0 && (
+                      <Badge variant="warning" size="sm" icon={Flame}>
+                        {item.currentStreakDays}d
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={Copy}
+                      onClick={(e) => handleClone(e, item._id)}
+                      title="Clone Roadmap"
+                      className="text-zinc-500 hover:text-zinc-200 h-7 w-7 p-0"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={item.status === "archived" ? ArchiveRestore : Archive}
+                      onClick={(e) => handleArchiveToggle(e, item._id)}
+                      title={item.status === "archived" ? "Restore Roadmap" : "Archive Roadmap"}
+                      className="text-zinc-500 hover:text-amber-400 h-7 w-7 p-0"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={Trash2}
+                      onClick={(e) => handleDelete(e, item._id)}
+                      title="Delete Challenge"
+                      className="text-zinc-500 hover:text-rose-400 h-7 w-7 p-0"
+                    />
+                  </div>
                 </CardHeader>
 
                 <CardContent className="space-y-3 py-2">

@@ -1,5 +1,6 @@
 import fs from "fs";
 import { ChallengeRoadmap } from "../models/ChallengeRoadmap.js";
+import { Document } from "../models/Document.js";
 import {
   extractTextFromFile,
   generateChallengeWithAI,
@@ -274,6 +275,7 @@ export const toggleSubTask = async (req, res, next) => {
       progressPercent: challenge.progressPercent,
       completedTasks: challenge.completedTasks,
       totalTasks: challenge.totalTasks,
+      currentStreakDays: challenge.currentStreakDays,
       status: challenge.status
     });
   } catch (error) {
@@ -362,6 +364,297 @@ export const linkDayResource = async (req, res, next) => {
 
     await challenge.save();
     res.json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Create Roadmap Challenge from an existing Library Document (auto-linking every day to that doc)
+ */
+export const createFromDocument = async (req, res, next) => {
+  try {
+    const { documentId, durationDays = 14, dailyHours = 4, targetGoal = "", title = "" } = req.body;
+    if (!documentId) {
+      return res.status(400).json({ success: false, error: "Please select a document from your Library." });
+    }
+
+    const doc = await Document.findOne({ _id: documentId, userId: req.user._id });
+    if (!doc) {
+      return res.status(404).json({ success: false, error: "Document not found in your Library." });
+    }
+
+    const tocSummary = Array.isArray(doc.toc) && doc.toc.length > 0
+      ? doc.toc.map((t) => t.title).filter(Boolean).join("\n")
+      : "";
+    const plainContent = doc.rawSourceText || (doc.extractedText ? doc.extractedText.replace(/<[^>]+>/g, " ") : "");
+    const combinedText = [tocSummary ? `Topics:\n${tocSummary}` : "", plainContent].filter(Boolean).join("\n\n");
+
+    if (!combinedText.trim()) {
+      return res.status(400).json({ success: false, error: "Selected document has no readable content." });
+    }
+
+    const userName = req.user?.name || "Manoj";
+    const finalDays = parseInt(durationDays, 10) || 14;
+    const finalHours = parseInt(dailyHours, 10) || 4;
+
+    const generated = await generateChallengeWithAI({
+      prompt: title.trim() || doc.title,
+      fileText: combinedText,
+      durationDays: finalDays,
+      dailyHours: finalHours,
+      targetGoal: targetGoal ? targetGoal.trim() : "",
+      userName
+    });
+
+    const daysWithLink = (generated.days || []).map((d) => ({
+      ...d,
+      linkedDocId: doc._id
+    }));
+
+    const roadmap = new ChallengeRoadmap({
+      userId: req.user._id,
+      title: title.trim() || generated.title || `${doc.title} (${finalDays}-Day Plan)`,
+      subtitle: generated.subtitle || `Generated from Library: ${doc.title}`,
+      tagline: generated.tagline || "Learn • Build • Deploy – Your Dream Career",
+      durationDays: generated.durationDays || finalDays,
+      dailyHours: generated.dailyHours || finalHours,
+      sourceType: "document",
+      sourceFileName: doc.title,
+      sourceDocumentId: doc._id,
+      badgeText: generated.badgeText || `${finalDays} Days • Focused Study • Real Projects`,
+      goalBadge: generated.goalBadge || "Dream Big... and Achieve It!",
+      tracks: generated.tracks || [],
+      days: daysWithLink,
+      dailySchedule: generated.dailySchedule || [],
+      proTips: generated.proTips || [],
+      recommendedTools: generated.recommendedTools || [],
+      goals: generated.goals || [],
+      motivationalQuote: generated.motivationalQuote || `Consistency is the Key – You Can Do It, ${userName}!`
+    });
+
+    roadmap.recalculateProgress();
+    await roadmap.save();
+
+    res.status(201).json({
+      success: true,
+      message: `Created ${roadmap.durationDays}-Day Roadmap from "${doc.title}"!`,
+      roadmap
+    });
+  } catch (error) {
+    console.error("[Challenge Controller - createFromDocument]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Update Day title, Day learning note, or edit a specific subtask text
+ */
+export const updateDayDetails = async (req, res, next) => {
+  try {
+    const { id, dayNumber } = req.params;
+    const { title, dayNote, taskId, taskText } = req.body;
+
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const day = challenge.days.find((d) => d.dayNumber === parseInt(dayNumber, 10));
+    if (!day) {
+      return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
+    }
+
+    if (typeof title === "string" && title.trim()) day.title = title.trim();
+    if (typeof dayNote === "string") day.dayNote = dayNote.trim();
+
+    if (taskId && typeof taskText === "string" && taskText.trim()) {
+      const task = day.subTasks.find((t) => t.id === taskId || t._id?.toString() === taskId);
+      if (task) task.text = taskText.trim();
+    }
+
+    await challenge.save();
+    res.json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Append a new Day card to an existing roadmap
+ */
+export const addRoadmapDay = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { title, phase, firstTask } = req.body;
+
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const maxDayNum = challenge.days.reduce((m, d) => Math.max(m, d.dayNumber || 0), 0);
+    const nextDayNum = maxDayNum + 1;
+    const fallbackTrack = challenge.tracks?.[0];
+
+    challenge.days.push({
+      dayNumber: nextDayNum,
+      title: (title || `Day ${nextDayNum} – Custom Study`).trim(),
+      phase: (phase || fallbackTrack?.name || "General").trim(),
+      phaseColor: fallbackTrack?.color || "#3B82F6",
+      subTasks: firstTask && firstTask.trim() ? [{ text: firstTask.trim(), completed: false }] : []
+    });
+    challenge.durationDays = Math.max(challenge.durationDays || 0, challenge.days.length);
+    challenge.recalculateProgress();
+    await challenge.save();
+
+    res.status(201).json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Carry forward unfinished tasks from a specific day into the next day (creates buffer day if at end)
+ */
+export const carryForwardDayTasks = async (req, res, next) => {
+  try {
+    const { id, dayNumber } = req.params;
+    const targetDayNum = parseInt(dayNumber, 10);
+
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const sourceIdx = challenge.days.findIndex((d) => d.dayNumber === targetDayNum);
+    if (sourceIdx === -1) {
+      return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
+    }
+
+    const sourceDay = challenge.days[sourceIdx];
+    const pendingTasks = sourceDay.subTasks.filter((t) => !t.completed);
+    if (pendingTasks.length === 0) {
+      return res.status(400).json({ success: false, error: "No pending tasks to carry forward on this day." });
+    }
+
+    // Keep only completed tasks on sourceDay
+    sourceDay.subTasks = sourceDay.subTasks.filter((t) => t.completed);
+
+    let nextDay = challenge.days[sourceIdx + 1];
+    if (!nextDay) {
+      const newDayNum = targetDayNum + 1;
+      challenge.days.push({
+        dayNumber: newDayNum,
+        title: "Catch-Up & Buffer Day",
+        phase: sourceDay.phase || "General",
+        phaseColor: sourceDay.phaseColor || "#3B82F6",
+        subTasks: []
+      });
+      nextDay = challenge.days[challenge.days.length - 1];
+      challenge.durationDays = Math.max(challenge.durationDays || 0, challenge.days.length);
+    }
+
+    for (const t of pendingTasks) {
+      nextDay.subTasks.push({ text: t.text, completed: false });
+    }
+
+    challenge.recalculateProgress();
+    await challenge.save();
+
+    res.json({
+      success: true,
+      message: `Carried forward ${pendingTasks.length} pending task(s) to Day ${nextDay.dayNumber}.`,
+      challenge
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Archive or unarchive a roadmap challenge
+ */
+export const toggleArchiveChallenge = async (req, res, next) => {
+  try {
+    const challenge = await ChallengeRoadmap.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    if (challenge.status === "archived") {
+      challenge.status = challenge.progressPercent === 100 ? "completed" : "active";
+    } else {
+      challenge.status = "archived";
+    }
+
+    await challenge.save();
+    res.json({
+      success: true,
+      message: challenge.status === "archived" ? "Roadmap archived." : "Roadmap restored to active.",
+      challenge
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Clone an existing roadmap with all tasks reset to pending
+ */
+export const cloneChallenge = async (req, res, next) => {
+  try {
+    const source = await ChallengeRoadmap.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!source) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const clonedDays = (source.days || []).map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      phase: d.phase,
+      phaseColor: d.phaseColor,
+      dayNote: "",
+      linkedDocId: d.linkedDocId || null,
+      linkedInterviewSetId: d.linkedInterviewSetId || null,
+      isDayCompleted: false,
+      subTasks: (d.subTasks || []).map((t) => ({
+        text: t.text,
+        completed: false,
+        completedAt: null
+      }))
+    }));
+
+    const cloned = new ChallengeRoadmap({
+      userId: req.user._id,
+      title: `${source.title} (Copy)`,
+      subtitle: source.subtitle,
+      tagline: source.tagline,
+      durationDays: source.durationDays,
+      dailyHours: source.dailyHours,
+      sourceType: source.sourceType,
+      sourceFileName: source.sourceFileName,
+      sourceDocumentId: source.sourceDocumentId || null,
+      badgeText: source.badgeText,
+      goalBadge: source.goalBadge,
+      tracks: source.tracks,
+      days: clonedDays,
+      dailySchedule: source.dailySchedule,
+      proTips: source.proTips,
+      recommendedTools: source.recommendedTools,
+      goals: source.goals,
+      motivationalQuote: source.motivationalQuote,
+      status: "active"
+    });
+
+    cloned.recalculateProgress();
+    await cloned.save();
+
+    res.status(201).json({
+      success: true,
+      message: `Cloned "${source.title}"!`,
+      roadmap: cloned
+    });
   } catch (error) {
     next(error);
   }

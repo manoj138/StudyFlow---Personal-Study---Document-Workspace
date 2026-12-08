@@ -40,6 +40,11 @@ const DayPlanSchema = new mongoose.Schema({
     default: "#3B82F6"
   },
   subTasks: [SubTaskSchema],
+  dayNote: {
+    type: String,
+    default: "",
+    trim: true
+  },
   linkedDocId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Document",
@@ -114,6 +119,11 @@ const ChallengeRoadmapSchema = new mongoose.Schema(
       type: String,
       default: ""
     },
+    sourceDocumentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Document",
+      default: null
+    },
     badgeText: {
       type: String,
       default: "30 Days • Focused Study • Real Projects"
@@ -162,6 +172,7 @@ const ChallengeRoadmapSchema = new mongoose.Schema(
 ChallengeRoadmapSchema.methods.recalculateProgress = function () {
   let total = 0;
   let done = 0;
+  const activeDates = new Set();
 
   for (const day of this.days) {
     let dayAllDone = day.subTasks.length > 0;
@@ -169,6 +180,12 @@ ChallengeRoadmapSchema.methods.recalculateProgress = function () {
       total += 1;
       if (task.completed) {
         done += 1;
+        if (task.completedAt) {
+          const dt = new Date(task.completedAt);
+          if (!isNaN(dt.getTime())) {
+            activeDates.add(dt.toISOString().slice(0, 10));
+          }
+        }
       } else {
         dayAllDone = false;
       }
@@ -176,13 +193,43 @@ ChallengeRoadmapSchema.methods.recalculateProgress = function () {
     day.isDayCompleted = dayAllDone;
   }
 
+  // Compute real consecutive active streak days ending today or yesterday
+  let streak = 0;
+  if (activeDates.size > 0) {
+    const today = new Date();
+    const todayKey = today.toISOString().slice(0, 10);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = yesterday.toISOString().slice(0, 10);
+
+    let cursor = null;
+    if (activeDates.has(todayKey)) {
+      cursor = new Date(todayKey);
+    } else if (activeDates.has(yesterdayKey)) {
+      cursor = new Date(yesterdayKey);
+    }
+
+    while (cursor) {
+      const key = cursor.toISOString().slice(0, 10);
+      if (activeDates.has(key)) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+  }
+
+  this.currentStreakDays = streak;
   this.totalTasks = total;
   this.completedTasks = done;
   this.progressPercent = total > 0 ? Math.round((done / total) * 100) : 0;
-  if (this.progressPercent === 100) {
-    this.status = "completed";
-  } else if (this.status === "completed") {
-    this.status = "active";
+  if (this.status !== "archived") {
+    if (this.progressPercent === 100) {
+      this.status = "completed";
+    } else if (this.status === "completed") {
+      this.status = "active";
+    }
   }
 };
 
