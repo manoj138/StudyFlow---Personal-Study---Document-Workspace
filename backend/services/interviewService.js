@@ -494,6 +494,41 @@ ${truncatedText}
   return sanitizeExtractedQuestions(parseQuestionsHeuristic(rawText, defaultTopic), defaultTopic);
 };
 
+const TECH_SYNONYMS = {
+  async: ["asynchronous", "nonblocking", "non-blocking"],
+  asynchronous: ["async", "nonblocking", "non-blocking"],
+  auth: ["authentication", "authorization", "jwt", "token"],
+  authentication: ["auth", "login", "jwt", "session"],
+  db: ["database", "mongodb", "sql", "storage"],
+  database: ["db", "mongodb", "sql", "collection", "schema"],
+  middleware: ["middlewares", "interceptor"],
+  middlewares: ["middleware"],
+  closure: ["closures", "lexical"],
+  closures: ["closure", "lexical"],
+  promise: ["promises", "thenable"],
+  promises: ["promise"],
+  api: ["apis", "endpoint", "rest", "route"],
+  rest: ["restful", "http", "endpoint"],
+  cache: ["caching", "redis", "memoization"],
+  caching: ["cache", "redis", "memoize"]
+};
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const matchesKeywordSmart = (userLower, kw) => {
+  const kwLower = String(kw || "").toLowerCase().trim();
+  if (!kwLower) return false;
+  if (userLower.includes(kwLower)) return true;
+
+  const stem = kwLower.length >= 5 ? kwLower.slice(0, -1) : kwLower;
+  const wordRegex = new RegExp(`\\b${escapeRegex(stem)}[a-z0-9]*\\b`, "i");
+  if (wordRegex.test(userLower)) return true;
+
+  const syns = TECH_SYNONYMS[kwLower];
+  if (syns && syns.some((s) => userLower.includes(s))) return true;
+  return false;
+};
+
 /**
  * Fast client/server heuristic answer evaluation
  */
@@ -503,7 +538,8 @@ export const evaluateAnswerHeuristic = (idealAnswer, userAnswer, keywords = []) 
       score: 0,
       matchedKeywords: [],
       missedKeywords: keywords,
-      feedback: "No spoken answer detected. Try speaking clearly into the microphone."
+      feedback: "No spoken answer detected. Try speaking clearly into the microphone.",
+      evaluationSource: "heuristic"
     };
   }
 
@@ -514,10 +550,10 @@ export const evaluateAnswerHeuristic = (idealAnswer, userAnswer, keywords = []) 
   const checkKeywords = keywords.length > 0 ? keywords : extractKeywordsHeuristic(idealAnswer, 5);
 
   for (const kw of checkKeywords) {
-    if (userLower.includes(kw.toLowerCase())) {
+    if (matchesKeywordSmart(userLower, kw)) {
       matched.push(kw);
     } else {
-      missedKeywords: missed.push(kw);
+      missed.push(kw);
     }
   }
 
@@ -545,7 +581,8 @@ export const evaluateAnswerHeuristic = (idealAnswer, userAnswer, keywords = []) 
     score,
     matchedKeywords: matched,
     missedKeywords: missed,
-    feedback
+    feedback,
+    evaluationSource: "heuristic"
   };
 };
 
@@ -612,7 +649,8 @@ Return ONLY a valid JSON object matching:
               score: Math.max(0, Math.min(100, Math.round(parsed.score))),
               matchedKeywords: Array.isArray(parsed.matchedKeywords) ? parsed.matchedKeywords : [],
               missedKeywords: Array.isArray(parsed.missedKeywords) ? parsed.missedKeywords : [],
-              feedback: parsed.feedback || "Good response."
+              feedback: parsed.feedback || "Good response.",
+              evaluationSource: "ai"
             };
           }
         }

@@ -33,10 +33,12 @@ import {
   FormField,
   Input,
   ProgressBar,
-  EmptyState
+  EmptyState,
+  ConfirmModal
 } from "../components/ui";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
 import { VideoCard } from "../components/common/VideoCard";
+import { useToast } from "../context/ToastContext";
 
 export const LibraryPage = () => {
   const [searchParams] = useSearchParams();
@@ -74,6 +76,9 @@ export const LibraryPage = () => {
   const [ytError, setYtError] = useState("");
 
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const handleOpenUploadModal = () => {
     setUploadError("");
@@ -230,15 +235,24 @@ export const LibraryPage = () => {
     }
   };
 
-  const handleDelete = async (id, e) => {
+  const handleDelete = (id, e) => {
     e?.stopPropagation?.();
-    if (window.confirm("Are you sure you want to delete this document?")) {
-      try {
-        await deleteDocument(id);
-        setDocuments(documents.filter((doc) => doc._id !== id));
-      } catch (err) {
-        console.error("Failed to delete document:", err);
-      }
+    setDeleteTargetId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    try {
+      setDeleting(true);
+      await deleteDocument(deleteTargetId);
+      setDocuments((prev) => prev.filter((doc) => doc._id !== deleteTargetId));
+      toast.success("Document deleted from library.");
+      setDeleteTargetId(null);
+    } catch (err) {
+      console.error("Failed to delete document:", err);
+      toast.error(err.response?.data?.error || "Failed to delete document.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -279,7 +293,7 @@ export const LibraryPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
       {/* Page Command Strip */}
       <PageHeader
         breadcrumb="STUDYFLOW // DOCUMENT WORKSPACE"
@@ -686,6 +700,16 @@ export const LibraryPage = () => {
           </form>
         </div>
       </Modal>
+
+      <ConfirmModal
+        isOpen={!!deleteTargetId}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={confirmDelete}
+        loading={deleting}
+        title="Delete Document"
+        description="Are you sure you want to delete this document and its highlights/notes from your library?"
+        confirmLabel="Delete Document"
+      />
     </div>
   );
 };

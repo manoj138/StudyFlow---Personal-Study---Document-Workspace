@@ -55,7 +55,7 @@ console.log('5');
   };
 
   return (
-    <div className="min-h-screen bg-[#08090C] bg-luxury-mesh text-zinc-100 flex flex-col justify-between selection:bg-indigo-500/30 selection:text-white font-sans antialiased">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 flex flex-col justify-between selection:bg-indigo-500/30 selection:text-white font-sans antialiased">
       {/* 1. Hero Section */}
       <section className="relative pt-10 pb-14 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-32 overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">

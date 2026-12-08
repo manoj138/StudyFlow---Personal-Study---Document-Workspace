@@ -35,8 +35,10 @@ import {
   CardContent,
   Badge,
   PageHeader,
-  SegmentedTabs
+  SegmentedTabs,
+  ConfirmModal
 } from "../components/ui";
+import { useToast } from "../context/ToastContext";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -77,6 +79,9 @@ const moveArrayItem = (arr, index, delta) => {
 };
 
 export const ResumeBuilderPage = () => {
+  const { toast } = useToast();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingResume, setDeletingResume] = useState(false);
   const [resumes, setResumes] = useState([]);
   const [activeId, setActiveId] = useState("");
   const [draft, setDraft] = useState(null);
@@ -247,19 +252,30 @@ export const ResumeBuilderPage = () => {
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!activeId || resumes.length <= 1) return;
-    if (!window.confirm(`Delete "${draft?.title}"?`)) return;
+    setConfirmDeleteOpen(true);
+  };
+
+  const confirmDeleteResume = async () => {
+    if (!activeId || resumes.length <= 1) return;
     try {
+      setDeletingResume(true);
       const res = await deleteResumeVariant(activeId);
       if (res?.success) {
         const remaining = resumes.filter((r) => r._id !== activeId);
         setResumes(remaining);
         if (remaining[0]) selectResume(remaining[0]);
         flashStatus("Resume deleted.");
+        toast.success("Resume variant deleted.");
+        setConfirmDeleteOpen(false);
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || "Delete failed.");
+      const msg = err.response?.data?.error || "Delete failed.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setDeletingResume(false);
     }
   };
 
@@ -317,7 +333,7 @@ export const ResumeBuilderPage = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#08090C] flex items-center justify-center p-6">
+      <div className="min-h-[calc(100dvh-53px)] flex items-center justify-center p-6">
         <div className="text-center space-y-2">
           <div className="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-mono text-zinc-400">Loading 1-Page ATS Resume Studio...</p>
@@ -329,7 +345,7 @@ export const ResumeBuilderPage = () => {
   const isOverflowing = pageFitPercent > 100;
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 max-w-[1600px] mx-auto space-y-4">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 max-w-[1600px] mx-auto space-y-4">
       <div className="no-print space-y-4">
         <PageHeader
           breadcrumb="STUDYFLOW // 1-PAGE ATS RESUME BUILDER"
@@ -1550,6 +1566,16 @@ export const ResumeBuilderPage = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={confirmDeleteResume}
+        loading={deletingResume}
+        title="Delete Resume Variant"
+        description={`Are you sure you want to delete "${draft?.title || "this resume"}"?`}
+        confirmLabel="Delete Resume"
+      />
     </div>
   );
 };

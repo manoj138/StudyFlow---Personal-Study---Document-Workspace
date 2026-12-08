@@ -7,6 +7,20 @@ export const generateSelfIntroFromResume = async (formData) => {
   return res.data;
 };
 
+export const generateSelfIntroFromResumeDoc = async ({ resumeId, targetRole, experienceLevel }) => {
+  const res = await API.post("/resume-intro/generate-from-resume-doc", {
+    resumeId,
+    targetRole,
+    experienceLevel
+  });
+  return res.data;
+};
+
+export const logSelfIntroPractice = async (id, payload) => {
+  const res = await API.post(`/resume-intro/${id}/practice`, payload);
+  return res.data;
+};
+
 export const getSavedSelfIntros = async () => {
   const res = await API.get("/resume-intro");
   return res.data;

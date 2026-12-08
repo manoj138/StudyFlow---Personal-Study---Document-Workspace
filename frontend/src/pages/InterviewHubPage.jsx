@@ -19,9 +19,13 @@ import {
   Shield,
   Database,
   Zap,
-  Clock
+  Clock,
+  Timer,
+  History,
+  AlertTriangle
 } from "lucide-react";
 import API from "../services/api";
+import { useToast } from "../context/ToastContext";
 import {
   getInterviewSets,
   createInterviewFromText,
@@ -42,11 +46,14 @@ import {
   CardFooter,
   Badge,
   MetricCard,
-  PageHeader
+  PageHeader,
+  ConfirmModal,
+  Modal
 } from "../components/ui";
 
 export const InterviewHubPage = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const [sets, setSets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +61,11 @@ export const InterviewHubPage = () => {
   const [sprintInfo, setSprintInfo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("all");
+
+  // Delete & History Modal States
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [historySet, setHistorySet] = useState(null);
 
   // Create Modal State
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -91,6 +103,7 @@ export const InterviewHubPage = () => {
       setSeedingMern(true);
       const res = await seedMernCurriculum();
       if (res?.success) {
+        toast.success(res.message || "MERN curriculum loaded!");
         await loadInterviewSets();
         await loadSprintOverview();
         if (res.interviewSet?._id) {
@@ -99,6 +112,7 @@ export const InterviewHubPage = () => {
       }
     } catch (err) {
       console.error("Failed to seed MERN curriculum:", err);
+      toast.error(err.response?.data?.error || "Failed to load MERN curriculum.");
     } finally {
       setSeedingMern(false);
     }
@@ -204,14 +218,25 @@ export const InterviewHubPage = () => {
     setCreateError("");
   };
 
-  const handleDelete = async (id, e) => {
+  const handleDeleteRequest = (setItem, e) => {
     e.stopPropagation();
-    if (!window.confirm("Are you sure you want to delete this interview set?")) return;
+    setDeleteTarget(setItem);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget?._id) return;
     try {
-      await deleteInterviewSet(id);
-      setSets((prev) => prev.filter((s) => s._id !== id));
+      setDeleting(true);
+      await deleteInterviewSet(deleteTarget._id);
+      setSets((prev) => prev.filter((s) => s._id !== deleteTarget._id));
+      toast.success(`Deleted "${deleteTarget.title}"`);
+      setDeleteTarget(null);
+      loadSprintOverview();
     } catch (err) {
       console.error("Failed to delete interview set:", err);
+      toast.error(err.response?.data?.error || "Could not delete interview set.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -229,7 +254,7 @@ export const InterviewHubPage = () => {
   const bestOverallScore = sets.length > 0 ? Math.max(...sets.map((s) => s.bestScore || 0)) : 0;
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
       {/* Header Command Strip */}
       <PageHeader
         breadcrumb="STUDYFLOW // INTERVIEW HUB"
@@ -291,17 +316,26 @@ export const InterviewHubPage = () => {
             >
               60s Calm Reset
             </Button>
+            {sprintInfo?.stats?.learningCount > 0 && (
+              <Button
+                variant="warning"
+                size="sm"
+                icon={AlertTriangle}
+                onClick={() => navigate("/interview/sprint?filter=weak")}
+              >
+                Weak ({sprintInfo.stats.learningCount})
+              </Button>
+            )}
             <Button
               variant="indigo"
               size="sm"
               icon={Play}
               onClick={() => {
-                const targetSetId = sprintInfo?.sprintQuestions?.[0]?.setId || sets[0]?._id;
-                if (targetSetId) navigate(`/interview/${targetSetId}`);
+                if (sets.length > 0) navigate("/interview/sprint?filter=due");
                 else handleSeedMern();
               }}
             >
-              {sets.length > 0 ? "Launch Today's Drill" : "Seed & Start Drill"}
+              {sets.length > 0 ? "Due-Only Sprint" : "Seed & Start Drill"}
             </Button>
           </div>
         </CardContent>
@@ -430,9 +464,20 @@ export const InterviewHubPage = () => {
                   {s.title}
                 </h3>
 
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                  <Badge variant="success" size="sm">
+                    {s.masteredCount || 0}/{s.questionCount || 0} Mastered
+                  </Badge>
+                  {(s.dueCount || 0) > 0 && (
+                    <Badge variant="warning" size="sm">
+                      {s.dueCount} Due
+                    </Badge>
+                  )}
+                </div>
+
                 <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[11px] font-mono text-zinc-500">Readiness Score:</span>
+                    <span className="text-[11px] font-mono text-zinc-500">Best Mock Score:</span>
                     <Badge
                       variant={
                         s.bestScore >= 75
@@ -455,7 +500,7 @@ export const InterviewHubPage = () => {
                 </div>
               </CardContent>
 
-              <CardFooter className="pt-2 flex items-center justify-between gap-2">
+              <CardFooter className="pt-2 flex items-center justify-between gap-1.5">
                 <Button
                   variant="indigo"
                   size="sm"
@@ -466,13 +511,37 @@ export const InterviewHubPage = () => {
                   }}
                   className="flex-1"
                 >
-                  Start Practice
+                  Practice
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Timer}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/interview/${s._id}?mode=mock`);
+                  }}
+                  title="Timed 10-Question Mock Round"
+                >
+                  Mock
+                </Button>
+                {(s.attemptsCount || 0) > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={History}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHistorySet(s);
+                    }}
+                    title="Attempt History"
+                  />
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
                   icon={Trash2}
-                  onClick={(e) => handleDelete(s._id, e)}
+                  onClick={(e) => handleDeleteRequest(s, e)}
                   title="Delete Set"
                   className="hover:text-rose-400"
                 />
@@ -708,6 +777,59 @@ export const InterviewHubPage = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Attempt History Modal */}
+      <Modal
+        isOpen={!!historySet}
+        onClose={() => setHistorySet(null)}
+        title={historySet ? `Attempts: ${historySet.title}` : "Attempt History"}
+        icon={History}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-2.5">
+          {!historySet?.recentAttempts?.length ? (
+            <p className="text-xs text-zinc-400 py-4 text-center">No saved attempts yet.</p>
+          ) : (
+            historySet.recentAttempts.map((att) => (
+              <div
+                key={att._id}
+                className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={att.mode === "mock" ? "accent" : "neutral"} size="sm">
+                      {att.mode === "mock" ? "Timed Mock" : "Practice"}
+                    </Badge>
+                    <span className="text-xs text-zinc-300 font-mono">
+                      {att.questionsAnswered}/{att.totalQuestions} answered
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 font-mono">
+                    {new Date(att.date).toLocaleString()} • {Math.floor((att.durationSeconds || 0) / 60)}m {(att.durationSeconds || 0) % 60}s
+                  </p>
+                </div>
+                <Badge
+                  variant={att.averageScore >= 75 ? "success" : att.averageScore >= 50 ? "warning" : "danger"}
+                  size="sm"
+                >
+                  {att.averageScore}%
+                </Badge>
+              </div>
+            ))
+          )}
+        </div>
+      </Modal>
+
+      {/* Delete Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        loading={deleting}
+        title="Delete Interview Set"
+        description={`Are you sure you want to delete "${deleteTarget?.title || ""}"? All questions, spaced repetition progress, and attempts in this set will be removed.`}
+        confirmLabel="Delete Set"
+      />
     </div>
   );
 };

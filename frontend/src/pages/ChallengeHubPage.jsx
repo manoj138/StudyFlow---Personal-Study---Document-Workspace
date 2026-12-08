@@ -21,14 +21,19 @@ import {
 } from "../services/challengeService";
 import { CreateChallengeModal } from "../components/challenge/CreateChallengeModal";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
+import { ConfirmModal } from "../components/ui";
+import { useToast } from "../context/ToastContext";
 
 export const ChallengeHubPage = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [seeding, setSeeding] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     loadChallenges();
@@ -48,15 +53,24 @@ export const ChallengeHubPage = () => {
     }
   };
 
-  const handleDelete = async (e, id) => {
+  const handleDelete = (e, id) => {
     e.stopPropagation();
-    if (!window.confirm("Are you sure you want to delete this study challenge?")) return;
+    setDeleteTargetId(id);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
     try {
-      await deleteChallenge(id);
-      setChallenges((prev) => prev.filter((c) => c._id !== id));
+      setDeleting(true);
+      await deleteChallenge(deleteTargetId);
+      setChallenges((prev) => prev.filter((c) => c._id !== deleteTargetId));
+      toast.success("Study challenge deleted.");
+      setDeleteTargetId(null);
     } catch (err) {
       console.error("Delete challenge error:", err);
+      toast.error(err.response?.data?.error || "Could not delete study challenge.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -90,7 +104,7 @@ export const ChallengeHubPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
       {/* Hero Header */}
       <div className="relative rounded-2xl sm:rounded-3xl p-4 sm:p-8 bg-gradient-to-br from-[#12141D] via-[#0E1017] to-[#161226] border border-white/[0.1] shadow-2xl overflow-hidden">
         {/* Glow ambient spots */}
@@ -315,6 +329,16 @@ export const ChallengeHubPage = () => {
           setChallenges((prev) => [newRoadmap, ...prev]);
           navigate(`/challenge/${newRoadmap._id}`);
         }}
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTargetId}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={confirmDelete}
+        loading={deleting}
+        title="Delete Study Challenge"
+        description="Are you sure you want to delete this study roadmap? All task progress in it will be lost."
+        confirmLabel="Delete Roadmap"
       />
     </div>
   );

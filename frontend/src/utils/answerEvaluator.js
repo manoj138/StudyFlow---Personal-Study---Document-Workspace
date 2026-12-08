@@ -33,16 +33,63 @@ export const extractKeywords = (text, maxCount = 6) => {
     .map(([w]) => w);
 };
 
+const TECH_SYNONYMS = {
+  async: ["asynchronous", "nonblocking", "non-blocking"],
+  asynchronous: ["async", "nonblocking", "non-blocking"],
+  auth: ["authentication", "authorization", "jwt", "token"],
+  authentication: ["auth", "login", "jwt", "session"],
+  db: ["database", "mongodb", "sql", "storage"],
+  database: ["db", "mongodb", "sql", "collection", "schema"],
+  middleware: ["middlewares", "interceptor", "next()"],
+  middlewares: ["middleware"],
+  closure: ["closures", "lexical"],
+  closures: ["closure", "lexical"],
+  promise: ["promises", "thenable", "async"],
+  promises: ["promise"],
+  component: ["components"],
+  components: ["component"],
+  state: ["usestate", "redux", "store"],
+  hook: ["hooks", "useeffect", "usestate"],
+  hooks: ["hook"],
+  api: ["apis", "endpoint", "rest", "route"],
+  rest: ["restful", "http", "endpoint"],
+  dom: ["virtual dom", "vdom", "reconciliation"],
+  render: ["rendering", "rerender", "re-render"],
+  cache: ["caching", "redis", "memoization"],
+  caching: ["cache", "redis", "memoize"]
+};
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const matchesKeywordSmart = (userLower, kw) => {
+  const kwLower = String(kw || "").toLowerCase().trim();
+  if (!kwLower) return false;
+  if (userLower.includes(kwLower)) return true;
+
+  // Check whole-word stem match (e.g. plural/singular or prefix >= 5 chars)
+  const stem = kwLower.length >= 5 ? kwLower.slice(0, -1) : kwLower;
+  const wordRegex = new RegExp(`\\b${escapeRegex(stem)}[a-z0-9]*\\b`, "i");
+  if (wordRegex.test(userLower)) return true;
+
+  // Check tech synonyms
+  const syns = TECH_SYNONYMS[kwLower];
+  if (syns && syns.some((s) => userLower.includes(s))) return true;
+
+  return false;
+};
+
 /**
  * Computes live match score and keyword analysis
  */
 export const computeLiveScore = (idealAnswer = "", userAnswer = "", expectedKeywords = []) => {
   if (!userAnswer || userAnswer.trim().length === 0) {
+    const fallbackKws = expectedKeywords.length > 0 ? expectedKeywords : extractKeywords(idealAnswer);
     return {
       score: 0,
       matchedKeywords: [],
-      missedKeywords: expectedKeywords.length > 0 ? expectedKeywords : extractKeywords(idealAnswer),
+      missedKeywords: fallbackKws,
       grade: "Not Answered",
+      feedback: "Speak or type your answer to evaluate concept coverage.",
       color: "slate",
       wordCount: 0
     };
@@ -55,8 +102,7 @@ export const computeLiveScore = (idealAnswer = "", userAnswer = "", expectedKeyw
   const missed = [];
 
   for (const kw of keywords) {
-    const kwLower = kw.toLowerCase().trim();
-    if (kwLower && userLower.includes(kwLower)) {
+    if (matchesKeywordSmart(userLower, kw)) {
       matched.push(kw);
     } else {
       missed.push(kw);
@@ -77,16 +123,22 @@ export const computeLiveScore = (idealAnswer = "", userAnswer = "", expectedKeyw
 
   let grade = "Needs More Detail";
   let color = "rose";
+  let feedback = `Brief answer. Try covering key concepts: ${missed.slice(0, 3).join(", ") || "core definition & example"}.`;
 
   if (score >= 85) {
     grade = "Excellent Coverage";
     color = "emerald";
+    feedback = "Strong explanation covering almost all core technical concepts.";
   } else if (score >= 65) {
     grade = "Good Answer";
     color = "indigo";
+    feedback = missed.length
+      ? `Good structure! Mentioning ${missed.slice(0, 3).join(", ")} will make it even stronger.`
+      : "Good explanation with clear technical coverage.";
   } else if (score >= 40) {
     grade = "Partially Covered";
     color = "amber";
+    feedback = `Decent start, but missed key concepts: ${missed.slice(0, 3).join(", ") || "detail"}.`;
   }
 
   return {
@@ -94,6 +146,7 @@ export const computeLiveScore = (idealAnswer = "", userAnswer = "", expectedKeyw
     matchedKeywords: matched,
     missedKeywords: missed,
     grade,
+    feedback,
     color,
     wordCount: userWords
   };

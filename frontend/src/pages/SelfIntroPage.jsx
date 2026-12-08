@@ -31,17 +31,21 @@ import {
 } from "lucide-react";
 import {
   generateSelfIntroFromResume,
+  generateSelfIntroFromResumeDoc,
   getSavedSelfIntros,
   getSelfIntroById,
   updateSelfIntro,
   matchResumeJobDescription,
+  logSelfIntroPractice,
   exportResumeQuestionsToHub,
   deleteSelfIntro
 } from "../services/resumeIntroService";
+import { getResumes } from "../services/resumeBuilderService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
 import { analyzeSpokenFluency } from "../utils/fluencyCoach";
 import { updateApplyVault, getApplyKitData } from "../services/applyKitService";
+import { useToast } from "../context/ToastContext";
 import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
@@ -55,7 +59,8 @@ import {
   SegmentedTabs,
   ProgressBar,
   EmptyState,
-  ReadinessRing
+  ReadinessRing,
+  ConfirmModal
 } from "../components/ui";
 
 const MAIN_TABS = [
@@ -76,12 +81,18 @@ const SCRIPT_OPTIONS = [
 
 export const SelfIntroPage = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   // Saved profiles & active kit
   const [intros, setIntros] = useState([]);
   const [activeIntro, setActiveIntro] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [activeTab, setActiveTab] = useState("intro");
+  const [builderResumes, setBuilderResumes] = useState([]);
+  const [selectedResumeId, setSelectedResumeId] = useState("");
+  const [syncingResume, setSyncingResume] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Upload form
   const [selectedFile, setSelectedFile] = useState(null);
@@ -136,15 +147,27 @@ export const SelfIntroPage = () => {
 
   useEffect(() => {
     loadAllIntros();
+    getResumes()
+      .then((res) => {
+        if (res?.success && Array.isArray(res.resumes)) {
+          setBuilderResumes(res.resumes);
+          if (res.resumes[0]?._id) setSelectedResumeId(res.resumes[0]._id);
+        }
+      })
+      .catch(() => {});
     return () => {
       speechEngine.stop();
     };
   }, []);
 
-  // Load practice history from localStorage when activeIntro changes
+  // Load practice history from activeIntro (MongoDB) with localStorage fallback
   useEffect(() => {
     if (!activeIntro?._id) {
       setPracticeHistory([]);
+      return;
+    }
+    if (Array.isArray(activeIntro.practiceHistory) && activeIntro.practiceHistory.length > 0) {
+      setPracticeHistory(activeIntro.practiceHistory);
       return;
     }
     try {
@@ -153,7 +176,7 @@ export const SelfIntroPage = () => {
     } catch {
       setPracticeHistory([]);
     }
-  }, [activeIntro?._id]);
+  }, [activeIntro?._id, activeIntro?.practiceHistory]);
 
   // Reset teleprompter timer when switching script mode
   useEffect(() => {
@@ -183,23 +206,68 @@ export const SelfIntroPage = () => {
     };
   }, [teleprompterOpen, teleprompterPlaying, teleprompterSpeed]);
 
-  const savePracticeAttempt = (report) => {
+  const savePracticeAttempt = async (report) => {
     if (!activeIntro?._id || !report) return;
     const entry = {
       id: Date.now(),
       scriptMode,
+      mode: scriptMode,
       wpm: report.wpm,
       fillerCount: report.fillerCount,
       coveragePercent: report.coveragePercent,
+      fluencyScore: report.coveragePercent,
       wordCount: report.wordCount,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      date: new Date().toISOString()
     };
-    const next = [entry, ...practiceHistory].slice(0, 8);
+    const next = [entry, ...practiceHistory].slice(0, 12);
     setPracticeHistory(next);
     try {
-      localStorage.setItem(`studyflow_intro_practice_${activeIntro._id}`, JSON.stringify(next));
+      const res = await logSelfIntroPractice(activeIntro._id, {
+        mode: scriptMode,
+        wpm: report.wpm,
+        fluencyScore: report.coveragePercent,
+        fillerCount: report.fillerCount,
+        durationSec: report.durationSec || 0
+      });
+      if (res?.success && Array.isArray(res.practiceHistory)) {
+        setPracticeHistory(res.practiceHistory);
+      }
     } catch {
-      // Ignore storage quota issues
+      try {
+        localStorage.setItem(`studyflow_intro_practice_${activeIntro._id}`, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+  };
+
+  const handleSyncFromResumeBuilder = async () => {
+    if (!selectedResumeId) {
+      toast.warning("Select a resume from ATS Resume Builder first.");
+      return;
+    }
+    setErrorMsg("");
+    try {
+      setSyncingResume(true);
+      const res = await generateSelfIntroFromResumeDoc({
+        resumeId: selectedResumeId,
+        targetRole: targetRole.trim() || "Full Stack Developer",
+        experienceLevel
+      });
+      if (res?.success && res.selfIntro) {
+        setIntros((prev) => [res.selfIntro, ...prev]);
+        setActiveIntro(res.selfIntro);
+        setActiveTab("intro");
+        setScriptMode("standard60s");
+        toast.success("Synced from ATS Resume Builder! Self-Intro kit ready.");
+      }
+    } catch (err) {
+      const msg = err.response?.data?.error || "Could not sync from ATS Resume Builder.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setSyncingResume(false);
     }
   };
 
@@ -304,18 +372,29 @@ export const SelfIntroPage = () => {
     }
   };
 
-  const handleDeleteIntro = async (e, id) => {
+  const handleDeleteIntro = (e, item) => {
     e.stopPropagation();
-    if (!window.confirm("Delete this saved Resume Self-Intro kit?")) return;
+    setDeleteTarget(item);
+  };
+
+  const confirmDeleteIntro = async () => {
+    if (!deleteTarget?._id) return;
     try {
-      await deleteSelfIntro(id);
-      const remaining = intros.filter((item) => item._id !== id);
+      setDeleting(true);
+      await deleteSelfIntro(deleteTarget._id);
+      const remaining = intros.filter((item) => item._id !== deleteTarget._id);
       setIntros(remaining);
-      if (activeIntro?._id === id) {
+      if (activeIntro?._id === deleteTarget._id) {
         setActiveIntro(remaining[0] || null);
       }
+      toast.success("Deleted Resume Self-Intro kit.");
+      setDeleteTarget(null);
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || "Could not delete intro.");
+      const msg = err.response?.data?.error || "Could not delete intro.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -473,7 +552,7 @@ export const SelfIntroPage = () => {
     : [];
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Resume AI Studio & Self-Intro"
         description="Upload your Resume PDF to get easy, spoken-ready professional English self-introductions, STAR project pitches, cross-questions, ATS audit, and JD match."
@@ -607,6 +686,36 @@ export const SelfIntroPage = () => {
                 >
                   {generating ? "Analyzing Resume..." : "Generate Self-Intro Kit"}
                 </Button>
+
+                {builderResumes.length > 0 && (
+                  <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                    <label className="block text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                      Or Import from ATS Resume Builder
+                    </label>
+                    <select
+                      value={selectedResumeId}
+                      onChange={(e) => setSelectedResumeId(e.target.value)}
+                      className="w-full h-9 bg-[#08090C] border border-white/[0.1] rounded-md px-2.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-500"
+                    >
+                      {builderResumes.map((r) => (
+                        <option key={r._id} value={r._id}>
+                          {r.title} ({r.targetRole})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={Link2}
+                      loading={syncingResume}
+                      onClick={handleSyncFromResumeBuilder}
+                      className="w-full border-amber-500/30 text-amber-300 hover:border-amber-400/50"
+                    >
+                      Sync Directly (No PDF Needed)
+                    </Button>
+                  </div>
+                )}
               </form>
             </CardContent>
           </Card>
@@ -647,8 +756,8 @@ export const SelfIntroPage = () => {
                         </p>
                       </div>
                       <button
-                        onClick={(e) => handleDeleteIntro(e, item._id)}
-                        className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
+                        onClick={(e) => handleDeleteIntro(e, item)}
+                        className="p-1 text-zinc-500 hover:text-rose-400 shrink-0 cursor-pointer"
                         title="Delete profile"
                       >
                         <Trash2 size={13} />
@@ -1038,24 +1147,29 @@ export const SelfIntroPage = () => {
                             <span>WPM / Coverage Trend</span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {practiceHistory.slice(0, 4).map((att) => (
-                              <div
-                                key={att.id}
-                                className="p-2.5 rounded-md bg-[#08090C] border border-white/[0.06] flex items-center justify-between gap-2 text-xs"
-                              >
-                                <div className="min-w-0">
-                                  <span className="font-mono text-[10px] uppercase text-indigo-400 block">
-                                    {att.scriptMode} • {new Date(att.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                  </span>
-                                  <span className="text-zinc-300 font-mono text-[11px]">
-                                    {att.wpm} WPM • {att.fillerCount} fillers
-                                  </span>
+                            {practiceHistory.slice(0, 4).map((att) => {
+                              const score = att.fluencyScore ?? att.coveragePercent ?? 0;
+                              const modeLabel = att.mode || att.scriptMode || "intro";
+                              const stamp = att.date || att.createdAt;
+                              return (
+                                <div
+                                  key={att._id || att.id}
+                                  className="p-2.5 rounded-md bg-[#08090C] border border-white/[0.06] flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-mono text-[10px] uppercase text-indigo-400 block">
+                                      {modeLabel} • {stamp ? new Date(stamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Saved"}
+                                    </span>
+                                    <span className="text-zinc-300 font-mono text-[11px]">
+                                      {att.wpm} WPM • {att.fillerCount} fillers
+                                    </span>
+                                  </div>
+                                  <Badge variant={score >= 75 ? "success" : "warning"} size="sm">
+                                    {score}%
+                                  </Badge>
                                 </div>
-                                <Badge variant={att.coveragePercent >= 75 ? "success" : "warning"} size="sm">
-                                  {att.coveragePercent}%
-                                </Badge>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -1429,6 +1543,16 @@ export const SelfIntroPage = () => {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteIntro}
+        loading={deleting}
+        title="Delete Self-Intro Kit"
+        description={`Delete "${deleteTarget?.title || ""}"? Saved scripts, JD matches, and speaking history will be removed.`}
+        confirmLabel="Delete Kit"
+      />
     </div>
   );
 };

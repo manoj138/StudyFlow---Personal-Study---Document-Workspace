@@ -38,6 +38,11 @@ const questionItemSchema = new mongoose.Schema(
       default: "general",
       trim: true
     },
+    personalNote: {
+      type: String,
+      default: "",
+      trim: true
+    },
     spacedRepetition: {
       status: {
         type: String,

@@ -1,5 +1,6 @@
 import fs from "fs";
 import { SelfIntro } from "../models/SelfIntro.js";
+import { ResumeDoc } from "../models/ResumeDoc.js";
 import { InterviewSet } from "../models/InterviewSet.js";
 import {
   extractTextFromFile,
@@ -286,6 +287,149 @@ export const exportQuestionsToInterviewHub = async (req, res, next) => {
     });
   } catch (error) {
     console.error("[Resume Intro Controller - exportQuestionsToInterviewHub]:", error);
+    next(error);
+  }
+};
+
+const serializeResumeDocToText = (doc) => {
+  const lines = [];
+  const b = doc.basics || {};
+  if (b.fullName) lines.push(b.fullName);
+  if (b.headline) lines.push(b.headline);
+  if (b.location || b.email || b.phone) {
+    lines.push([b.location, b.email, b.phone].filter(Boolean).join(" | "));
+  }
+  if (doc.summary) lines.push("\nSUMMARY\n" + doc.summary);
+
+  const visibleSkills = (doc.skillGroups || []).filter((g) => g.visible !== false);
+  if (visibleSkills.length > 0) {
+    lines.push("\nSKILLS");
+    for (const grp of visibleSkills) {
+      lines.push(`${grp.category}: ${(grp.skills || []).join(", ")}`);
+    }
+  }
+
+  const visibleExp = (doc.experience || []).filter((e) => e.visible !== false);
+  if (visibleExp.length > 0) {
+    lines.push("\nEXPERIENCE");
+    for (const exp of visibleExp) {
+      lines.push(`${exp.role} at ${exp.company} (${exp.duration})`);
+      for (const bul of (exp.bullets || []).filter((x) => x.visible !== false)) {
+        lines.push(`- ${bul.text}`);
+      }
+    }
+  }
+
+  const visibleProj = (doc.projects || []).filter((p) => p.visible !== false);
+  if (visibleProj.length > 0) {
+    lines.push("\nPROJECTS");
+    for (const proj of visibleProj) {
+      lines.push(`${proj.name} (${proj.techStack})`);
+      for (const bul of (proj.bullets || []).filter((x) => x.visible !== false)) {
+        lines.push(`- ${bul.text}`);
+      }
+    }
+  }
+
+  const visibleEdu = (doc.education || []).filter((ed) => ed.visible !== false);
+  if (visibleEdu.length > 0) {
+    lines.push("\nEDUCATION");
+    for (const ed of visibleEdu) {
+      lines.push(`${ed.degree} - ${ed.institution} (${ed.year}) ${ed.score || ""}`.trim());
+    }
+  }
+
+  return lines.join("\n").trim();
+};
+
+/**
+ * Generate Self-Intro Career Kit directly from a saved ATS Resume Builder document (no PDF re-upload)
+ */
+export const generateFromResumeDoc = async (req, res, next) => {
+  try {
+    const { resumeId, targetRole, experienceLevel = "junior" } = req.body;
+    if (!resumeId) {
+      return res.status(400).json({ success: false, error: "Please select a resume from ATS Resume Builder." });
+    }
+
+    const resumeDoc = await ResumeDoc.findOne({ _id: resumeId, userId: req.user._id });
+    if (!resumeDoc) {
+      return res.status(404).json({ success: false, error: "Resume document not found." });
+    }
+
+    const rawText = serializeResumeDocToText(resumeDoc);
+    if (!rawText || rawText.length < 25) {
+      return res.status(400).json({ success: false, error: "Selected resume has insufficient content." });
+    }
+
+    const finalRole = (targetRole || resumeDoc.targetRole || resumeDoc.basics?.headline || "Full Stack Developer").trim();
+    const validLevel = ["fresher", "junior", "experienced"].includes(experienceLevel)
+      ? experienceLevel
+      : "junior";
+
+    const pack = await generateResumeCareerPack({
+      rawText,
+      targetRole: finalRole,
+      experienceLevel: validLevel,
+      userName: resumeDoc.basics?.fullName || req.user?.name || "Candidate"
+    });
+
+    const finalTitle = `${resumeDoc.basics?.fullName || resumeDoc.title} – ${finalRole}`;
+
+    const selfIntro = await SelfIntro.create({
+      userId: req.user._id,
+      title: finalTitle,
+      targetRole: finalRole,
+      experienceLevel: validLevel,
+      resumeFileName: `${resumeDoc.title} (ATS Sync)`,
+      sourceResumeDocId: resumeDoc._id,
+      rawResumeText: rawText.slice(0, 30000),
+      ...pack
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Synced from ATS Resume Builder and generated your Self-Intro kit!",
+      selfIntro
+    });
+  } catch (error) {
+    console.error("[Resume Intro Controller - generateFromResumeDoc]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Log a spoken/teleprompter practice attempt in MongoDB
+ */
+export const logPracticeAttempt = async (req, res, next) => {
+  try {
+    const { mode = "standard60s", wpm = 0, fluencyScore = 0, fillerCount = 0, durationSec = 0 } = req.body;
+    const selfIntro = await SelfIntro.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!selfIntro) {
+      return res.status(404).json({ success: false, error: "Self-Introduction profile not found." });
+    }
+
+    selfIntro.practiceHistory.unshift({
+      date: new Date(),
+      mode: String(mode),
+      wpm: Number(wpm) || 0,
+      fluencyScore: Math.max(0, Math.min(100, Number(fluencyScore) || 0)),
+      fillerCount: Number(fillerCount) || 0,
+      durationSec: Number(durationSec) || 0
+    });
+
+    if (selfIntro.practiceHistory.length > 30) {
+      selfIntro.practiceHistory = selfIntro.practiceHistory.slice(0, 30);
+    }
+
+    await selfIntro.save();
+
+    res.status(201).json({
+      success: true,
+      practiceHistory: selfIntro.practiceHistory
+    });
+  } catch (error) {
+    console.error("[Resume Intro Controller - logPracticeAttempt]:", error);
     next(error);
   }
 };

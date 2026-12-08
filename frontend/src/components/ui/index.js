@@ -16,3 +16,4 @@ export * from "./EmptyState";
 export * from "./ProgressBar";
 export * from "./Dropdown";
 export * from "./ReadinessRing";
+export * from "./ConfirmModal";

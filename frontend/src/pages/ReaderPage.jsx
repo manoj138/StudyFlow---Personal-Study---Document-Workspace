@@ -466,7 +466,7 @@ export const ReaderPage = () => {
 
   if (!document) {
     return (
-      <div className="min-h-screen bg-[#08090C] text-zinc-400 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen text-zinc-400 flex flex-col items-center justify-center p-4">
         <p>Document not found.</p>
         <Button variant="outline" size="sm" onClick={() => navigate("/library")} className="mt-4">
           ← Back to Library

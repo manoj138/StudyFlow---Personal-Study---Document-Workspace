@@ -1,11 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import {
   LogOut,
-  Sun,
-  Moon,
   Search,
   Menu,
   X,
@@ -19,7 +16,8 @@ import {
   FileText,
   Sparkles,
   Shield,
-  Briefcase
+  Briefcase,
+  Zap
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -50,6 +48,13 @@ const STUDY_MENU_ITEMS = [
 ];
 
 const INTERVIEW_MENU_ITEMS = [
+  {
+    to: "/interview/sprint",
+    label: "Due-Only Sprint",
+    desc: "Cross-set due recall queue",
+    icon: Zap,
+    iconClass: "text-amber-400"
+  },
   {
     to: "/interview",
     label: "Interview Hub",
@@ -88,9 +93,8 @@ const INTERVIEW_MENU_ITEMS = [
   }
 ];
 
-export const Navbar = () => {
+export const Navbar = ({ onOpenCommandPalette }) => {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -219,11 +223,11 @@ export const Navbar = () => {
         </div>
       </Link>
 
-      {/* Clean 4-Item Desktop Navigation */}
+      {/* Tablet (md..lg) Navigation — hidden on lg+ because Sidebar takes over */}
       {user && (
         <nav
           ref={navRef}
-          className="hidden md:flex items-center gap-1.5 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium"
+          className="hidden md:flex lg:hidden items-center gap-1.5 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium"
         >
           <Link
             to="/dashboard"
@@ -265,23 +269,15 @@ export const Navbar = () => {
       <div className="hidden md:flex items-center gap-2 shrink-0">
         {user && (
           <button
-            onClick={() => navigate("/library")}
-            className="hidden lg:flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
-            title="Quick Search"
+            onClick={onOpenCommandPalette}
+            className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
+            title="Quick Jump (/ or Ctrl+K)"
           >
             <Search size={13} />
-            <span className="font-mono text-[11px]">Search...</span>
+            <span className="font-mono text-[11px]">Jump...</span>
             <Kbd>/</Kbd>
           </button>
         )}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={theme === "dark" ? Sun : Moon}
-          onClick={toggleTheme}
-          title={`Switch to ${theme === "dark" ? "Light Mode" : "Dark Mode"}`}
-        />
 
         {user ? (
           <div className="flex items-center gap-2">
@@ -322,20 +318,12 @@ export const Navbar = () => {
             icon={Search}
             onClick={() => {
               setMobileMenuOpen(false);
-              navigate("/library");
+              onOpenCommandPalette?.();
             }}
-            title="Search Library"
-            aria-label="Search Library"
+            title="Quick Jump"
+            aria-label="Quick Jump"
           />
         )}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={theme === "dark" ? Sun : Moon}
-          onClick={toggleTheme}
-          aria-label="Toggle theme"
-        />
 
         {user ? (
           <Button

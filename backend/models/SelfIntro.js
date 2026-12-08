@@ -34,6 +34,18 @@ const resumeQuestionSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const practiceEntrySchema = new mongoose.Schema(
+  {
+    date: { type: Date, default: Date.now },
+    mode: { type: String, default: "standard60s", trim: true },
+    wpm: { type: Number, default: 0 },
+    fluencyScore: { type: Number, min: 0, max: 100, default: 0 },
+    fillerCount: { type: Number, default: 0 },
+    durationSec: { type: Number, default: 0 }
+  },
+  { _id: true }
+);
+
 const jdMatchSchema = new mongoose.Schema(
   {
     jobTitle: { type: String, default: "Target Role", trim: true },
@@ -111,6 +123,12 @@ const selfIntroSchema = new mongoose.Schema(
       referralDm: { type: String, default: "" }
     },
     jdMatches: [jdMatchSchema],
+    practiceHistory: [practiceEntrySchema],
+    sourceResumeDocId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ResumeDoc",
+      default: null
+    },
     exportedInterviewSetId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "InterviewSet",

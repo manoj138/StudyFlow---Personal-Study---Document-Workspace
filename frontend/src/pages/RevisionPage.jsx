@@ -83,7 +83,7 @@ export const RevisionPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
       {/* Header Command Strip */}
       <PageHeader
         breadcrumb="STUDYFLOW // RETENTION ENGINE"
@@ -94,9 +94,18 @@ export const RevisionPage = () => {
             <div className="bg-zinc-900 px-3 py-1.5 rounded-md border border-zinc-800 text-center min-w-[80px]">
               <span className="text-[10px] uppercase font-mono text-zinc-500 block">Due Today</span>
               <span className="text-base font-bold text-amber-400 font-mono leading-none">
-                {dueQuestions.length}
+                {sprintData?.stats?.dueCount ?? dueQuestions.length}
               </span>
             </div>
+            {dueQuestions.length > 0 && (
+              <Button
+                variant="indigo"
+                size="sm"
+                onClick={() => navigate("/interview/sprint?filter=due")}
+              >
+                Start Due Sprint
+              </Button>
+            )}
             <div className="bg-zinc-900 px-3 py-1.5 rounded-md border border-zinc-800 text-center min-w-[80px]">
               <span className="text-[10px] uppercase font-mono text-zinc-500 block">Mastered</span>
               <span className="text-base font-bold text-emerald-400 font-mono leading-none">
@@ -143,7 +152,7 @@ export const RevisionPage = () => {
               <Card
                 key={q.questionId || idx}
                 interactive
-                onClick={() => navigate(`/interview/${q.setId}`)}
+                onClick={() => navigate("/interview/sprint?filter=due")}
                 className="space-y-3 flex flex-col justify-between overflow-hidden"
               >
                 <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 min-w-0">

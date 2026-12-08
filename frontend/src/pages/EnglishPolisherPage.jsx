@@ -308,7 +308,7 @@ export const EnglishPolisherPage = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <PageHeader
         breadcrumb="STUDYFLOW // ENGLISH COACH"
         title="Daily English Sentence Polisher"

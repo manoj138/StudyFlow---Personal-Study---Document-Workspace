@@ -548,7 +548,7 @@ export const CalmInterviewPage = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#08090C] flex items-center justify-center p-6">
+      <div className="min-h-[calc(100dvh-53px)] flex items-center justify-center p-6">
         <div className="text-center space-y-2">
           <div className="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-mono text-zinc-400">Loading Calm Interview Coach...</p>
@@ -560,7 +560,7 @@ export const CalmInterviewPage = () => {
   const currentBreathPhase = BREATH_PHASES[breathPhaseIdx];
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <PageHeader
         breadcrumb="STUDYFLOW // CALM INTERVIEW COACH"
         title="Calm Interview Coach (Anti-Panic Studio)"
@@ -731,7 +731,7 @@ export const CalmInterviewPage = () => {
         <div className="space-y-4">
           {/* Category Filter Pills */}
           {drillCategories.length > 2 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {drillCategories.map((cat) => (
                 <button
                   key={cat}

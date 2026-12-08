@@ -90,10 +90,20 @@ export const evaluateSpokenAnswer = async ({ question, idealAnswer, userAnswer, 
 };
 
 /**
- * Get daily sprint of 5 curated questions for active recall
+ * Update a single question inside an interview set
  */
-export const getDailySprint = async () => {
-  const response = await API.get("/interviews/sprint");
+export const updateSingleQuestion = async (setId, questionId, data) => {
+  const response = await API.patch(`/interviews/${setId}/questions/${questionId}`, data);
+  return response.data;
+};
+
+/**
+ * Get daily sprint of curated questions for active recall
+ */
+export const getDailySprint = async ({ limit = 15, filter = "due" } = {}) => {
+  const response = await API.get("/interviews/sprint", {
+    params: { limit, filter }
+  });
   return response.data;
 };
 

@@ -186,7 +186,7 @@ export const ChallengeViewPage = () => {
   const pct = challenge.progressPercent || 0;
 
   return (
-    <div className="min-h-screen bg-[#07080B] text-zinc-100 p-3 sm:p-5 lg:p-7 selection:bg-indigo-500/30 print:p-0 print:bg-white print:text-black">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-3 sm:p-5 lg:p-7 selection:bg-indigo-500/30 print:p-0 print:bg-white print:text-black">
       {/* Top Navigation & Action Controls (Hidden on Print) */}
       <div className="max-w-[1440px] mx-auto mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-3">

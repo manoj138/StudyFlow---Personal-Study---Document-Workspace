@@ -23,6 +23,11 @@ export const useSpeechRecognition = ({ onResultChange, lang = "en-US" } = {}) =>
 
   const recognitionRef = useRef(null);
   const isManuallyStoppedRef = useRef(false);
+  const onResultChangeRef = useRef(onResultChange);
+
+  useEffect(() => {
+    onResultChangeRef.current = onResultChange;
+  }, [onResultChange]);
 
   // Initialize SpeechRecognition instance
   useEffect(() => {
@@ -59,7 +64,7 @@ export const useSpeechRecognition = ({ onResultChange, lang = "en-US" } = {}) =>
         if (finalChunk) {
           setTranscript((prev) => {
             const updated = (prev + " " + finalChunk).trim().replace(/\s+/g, " ");
-            if (onResultChange) onResultChange(updated);
+            if (onResultChangeRef.current) onResultChangeRef.current(updated);
             return updated;
           });
         }
@@ -111,7 +116,7 @@ export const useSpeechRecognition = ({ onResultChange, lang = "en-US" } = {}) =>
         } catch (e) {}
       }
     };
-  }, [lang, onResultChange]);
+  }, [lang]);
 
   const startListening = useCallback(() => {
     setError(null);
@@ -145,8 +150,8 @@ export const useSpeechRecognition = ({ onResultChange, lang = "en-US" } = {}) =>
 
   const setManualTranscript = useCallback((text) => {
     setTranscript(text);
-    if (onResultChange) onResultChange(text);
-  }, [onResultChange]);
+    if (onResultChangeRef.current) onResultChangeRef.current(text);
+  }, []);
 
   return {
     isListening,

@@ -215,7 +215,7 @@ export const DashboardPage = () => {
   const calmSessionsCount = calmData?.recentSessions?.length || 0;
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
       {/* Top Command Bar */}
       <PageHeader
         breadcrumb="STUDYFLOW // CAREER & STUDY COCKPIT"
@@ -255,7 +255,7 @@ export const DashboardPage = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <MetricCard
           label="Technical Mastery"
-          value={`${sprintData?.stats?.masteredCount || 0} / ${sprintData?.stats?.totalQuestions || 250}`}
+          value={`${sprintData?.stats?.masteredCount || 0} / ${sprintData?.stats?.totalQuestions || 0}`}
           subtext={`${sprintData?.stats?.dueCount || 0} due for review`}
           icon={Brain}
           onClick={() => navigate("/revision")}
@@ -381,7 +381,7 @@ export const DashboardPage = () => {
 
             {/* Step 2: Interview Active Recall */}
             <div
-              onClick={() => navigate("/interview")}
+              onClick={() => navigate("/interview/sprint?filter=due")}
               className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-indigo-500/40 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
             >
               <div className="space-y-1">
@@ -390,13 +390,13 @@ export const DashboardPage = () => {
                   <Mic size={13} />
                 </div>
                 <p className="text-xs font-medium text-zinc-200 line-clamp-2">
-                  {sprintData?.sprintQuestions?.length
-                    ? `${sprintData.sprintQuestions.length} priority Q&As queued for recall today.`
+                  {sprintData?.stats?.dueCount
+                    ? `${sprintData.stats.dueCount} due Q&As queued for active recall today.`
                     : "Review high-yield MERN technical & HR answers."}
                 </p>
               </div>
               <span className="text-[11px] font-medium text-indigo-300 flex items-center gap-1">
-                <span>Open Interview Hub</span>
+                <span>Launch Due-Only Sprint</span>
                 <ArrowRight size={12} />
               </span>
             </div>
@@ -468,13 +468,9 @@ export const DashboardPage = () => {
               variant="indigo"
               size="sm"
               icon={ArrowRight}
-              onClick={() => {
-                const first = sprintData.sprintQuestions[0];
-                if (first?.setId) navigate(`/interview/${first.setId}`);
-                else navigate("/interview");
-              }}
+              onClick={() => navigate("/interview/sprint?filter=due")}
             >
-              Start Sprint
+              Start Due-Only Sprint
             </Button>
           </CardHeader>
 

@@ -184,20 +184,45 @@ export const createFromDocument = async (req, res, next) => {
 export const getInterviewSets = async (req, res, next) => {
   try {
     const sets = await InterviewSet.find({ userId: req.user._id })
-      .select("title topic sourceType questions bestScore lastAttemptDate createdAt updatedAt")
+      .select("title topic sourceType questions attempts bestScore lastAttemptDate createdAt updatedAt")
       .sort({ createdAt: -1 });
 
-    const formattedSets = sets.map((s) => ({
-      _id: s._id,
-      title: s.title,
-      topic: s.topic,
-      sourceType: s.sourceType,
-      questionCount: s.questions ? s.questions.length : 0,
-      bestScore: s.bestScore || 0,
-      lastAttemptDate: s.lastAttemptDate || null,
-      createdAt: s.createdAt,
-      updatedAt: s.updatedAt
-    }));
+    const now = new Date();
+    const formattedSets = sets.map((s) => {
+      const qs = s.questions || [];
+      const masteredCount = qs.filter((q) => q.spacedRepetition?.status === "mastered").length;
+      const learningCount = qs.filter((q) => q.spacedRepetition?.status === "learning").length;
+      const dueCount = qs.filter((q) => new Date(q.spacedRepetition?.nextReviewDate || 0) <= now).length;
+      const recentAttempts = (s.attempts || [])
+        .slice(-5)
+        .reverse()
+        .map((a) => ({
+          _id: a._id,
+          date: a.date,
+          mode: a.mode,
+          totalQuestions: a.totalQuestions,
+          questionsAnswered: a.questionsAnswered,
+          averageScore: a.averageScore,
+          durationSeconds: a.durationSeconds
+        }));
+
+      return {
+        _id: s._id,
+        title: s.title,
+        topic: s.topic,
+        sourceType: s.sourceType,
+        questionCount: qs.length,
+        masteredCount,
+        learningCount,
+        dueCount,
+        attemptsCount: (s.attempts || []).length,
+        recentAttempts,
+        bestScore: s.bestScore || 0,
+        lastAttemptDate: s.lastAttemptDate || null,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt
+      };
+    });
 
     res.json({
       success: true,
@@ -249,6 +274,47 @@ export const getInterviewSetById = async (req, res, next) => {
     });
   } catch (error) {
     console.error("[Interview Controller Error - getInterviewSetById]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Update a single question inside an interview set (inline edit + personal example note)
+ */
+export const updateSingleQuestion = async (req, res, next) => {
+  try {
+    const { id, questionId } = req.params;
+    const { question, answer, marathiExplanation, keywords, difficulty, category, personalNote } = req.body;
+
+    const interviewSet = await InterviewSet.findOne({ _id: id, userId: req.user._id });
+    if (!interviewSet) {
+      return res.status(404).json({ success: false, error: "Interview set not found." });
+    }
+
+    const qItem = interviewSet.questions.id(questionId);
+    if (!qItem) {
+      return res.status(404).json({ success: false, error: "Question not found." });
+    }
+
+    if (typeof question === "string" && question.trim()) qItem.question = question.trim();
+    if (typeof answer === "string" && answer.trim()) qItem.answer = answer.trim();
+    if (typeof marathiExplanation === "string") qItem.marathiExplanation = marathiExplanation.trim();
+    if (typeof personalNote === "string") qItem.personalNote = personalNote.trim();
+    if (typeof category === "string" && category.trim()) qItem.category = category.trim();
+    if (["easy", "medium", "hard"].includes(difficulty)) qItem.difficulty = difficulty;
+    if (Array.isArray(keywords)) {
+      qItem.keywords = keywords.map((k) => String(k).trim()).filter(Boolean);
+    }
+
+    await interviewSet.save();
+
+    res.json({
+      success: true,
+      message: "Question updated successfully.",
+      question: qItem
+    });
+  } catch (error) {
+    console.error("[Interview Controller Error - updateSingleQuestion]:", error);
     next(error);
   }
 };
@@ -470,10 +536,13 @@ export const reviewQuestion = async (req, res, next) => {
 };
 
 /**
- * Get curated Daily Sprint of 5 questions due for active recall
+ * Get curated Daily Sprint of questions due for active recall (supports ?limit=15&filter=due|weak)
  */
 export const getDailySprint = async (req, res, next) => {
   try {
+    const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 15));
+    const filterMode = req.query.filter === "weak" ? "weak" : "due";
+
     const sets = await InterviewSet.find({ userId: req.user._id });
 
     const allQuestions = [];
@@ -485,31 +554,43 @@ export const getDailySprint = async (req, res, next) => {
             setTitle: s.title,
             setTopic: s.topic,
             questionId: q._id,
+            _id: q._id,
             question: q.question,
             answer: q.answer,
             marathiExplanation: q.marathiExplanation || "",
+            personalNote: q.personalNote || "",
             keywords: q.keywords || [],
             difficulty: q.difficulty || "medium",
             category: q.category || s.topic,
             track: q.track || "general",
-            spacedRepetition: q.spacedRepetition || { status: "new", intervalDays: 1, nextReviewDate: new Date() }
+            spacedRepetition: q.spacedRepetition || { status: "new", intervalDays: 1, nextReviewDate: new Date(), reviewCount: 0 }
           });
         }
       }
     }
 
     const now = new Date();
-    const dueQuestions = allQuestions.filter((q) => {
-      const nextDate = new Date(q.spacedRepetition.nextReviewDate || 0);
-      return nextDate <= now;
-    });
+    const dueQuestions = allQuestions
+      .filter((q) => new Date(q.spacedRepetition.nextReviewDate || 0) <= now)
+      .sort((a, b) => {
+        // Prioritize "learning" (Again/Hard) first, then "new", then "review"
+        const rank = { learning: 0, new: 1, review: 2, mastered: 3 };
+        return (rank[a.spacedRepetition?.status] ?? 1) - (rank[b.spacedRepetition?.status] ?? 1);
+      });
+
+    const weakQuestions = allQuestions.filter(
+      (q) => q.spacedRepetition?.status === "learning"
+    );
 
     let sprintList = [];
-    if (dueQuestions.length >= 5) {
-      sprintList = dueQuestions.slice(0, 5);
+    if (filterMode === "weak") {
+      sprintList = weakQuestions.slice(0, limit);
+    } else if (dueQuestions.length >= limit) {
+      sprintList = dueQuestions.slice(0, limit);
     } else {
-      const remainingCount = 5 - dueQuestions.length;
-      const otherQuestions = allQuestions.filter((q) => !dueQuestions.includes(q));
+      const remainingCount = limit - dueQuestions.length;
+      const dueIds = new Set(dueQuestions.map((d) => String(d.questionId)));
+      const otherQuestions = allQuestions.filter((q) => !dueIds.has(String(q.questionId)));
       sprintList = [...dueQuestions, ...otherQuestions.slice(0, remainingCount)];
     }
 
@@ -518,6 +599,7 @@ export const getDailySprint = async (req, res, next) => {
 
     res.json({
       success: true,
+      filterMode,
       sprintQuestions: sprintList,
       stats: {
         totalQuestions: allQuestions.length,

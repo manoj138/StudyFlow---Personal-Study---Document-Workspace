@@ -8,6 +8,7 @@ import {
   getInterviewSets,
   getInterviewSetById,
   updateInterviewSet,
+  updateSingleQuestion,
   deleteInterviewSet,
   saveAttempt,
   evaluateSpokenAnswer,
@@ -41,6 +42,7 @@ router.delete("/:id", deleteInterviewSet);
 
 // Attempt & Analytics Recording
 router.post("/:id/attempt", saveAttempt);
+router.patch("/:id/questions/:questionId", updateSingleQuestion);
 router.post("/:id/questions/:questionId/review", reviewQuestion);
 
 export default router;
