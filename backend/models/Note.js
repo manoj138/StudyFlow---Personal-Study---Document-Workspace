@@ -18,6 +18,14 @@ const noteSchema = new mongoose.Schema(
       type: Number,
       default: 1
     },
+    timestampSeconds: {
+      type: Number,
+      default: null
+    },
+    timestampLabel: {
+      type: String,
+      default: ""
+    },
     title: {
       type: String,
       default: "Untitled Note"

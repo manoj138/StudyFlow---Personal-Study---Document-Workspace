@@ -5,7 +5,9 @@ import {
   updateReadingProgress,
   getDocumentFormatPresets,
   reformatDocument,
-  generateDocumentStudyPack
+  generateDocumentStudyPack,
+  toggleYouTubeChapter,
+  regenerateYouTubeNotes
 } from "../services/documentService";
 import { SERVER_BASE_URL } from "../services/api";
 import { useToast } from "../context/ToastContext";
@@ -23,6 +25,7 @@ import {
 } from "../services/annotationService";
 import { createInterviewFromDocument } from "../services/interviewService";
 import { StudyReader } from "../components/reader/StudyReader";
+import { YouTubeStudyPlayer, formatSeconds } from "../components/reader/YouTubeStudyPlayer";
 import {
   BookOpen,
   Layers,
@@ -48,7 +51,10 @@ import {
   Wand2,
   ChevronUp,
   ChevronDown,
-  X as XIcon
+  X as XIcon,
+  CheckCircle2,
+  Circle,
+  Clock
 } from "lucide-react";
 import {
   Button,
@@ -120,9 +126,18 @@ export const ReaderPage = () => {
 
   // YouTube Player State
   const [videoStartSeconds, setVideoStartSeconds] = useState(0);
+  const [liveVideoSeconds, setLiveVideoSeconds] = useState(0);
+  const [capturedTimestamp, setCapturedTimestamp] = useState(null);
   const [videoAutoPlay, setVideoAutoPlay] = useState(false);
   const [showVideoPlayer, setShowVideoPlayer] = useState(true);
   const [videoLayout, setVideoLayout] = useState("stacked"); // "stacked" | "split"
+
+  // YouTube Regenerate / Custom Notes Modal State
+  const [ytModalOpen, setYtModalOpen] = useState(false);
+  const [ytRegenMode, setYtRegenMode] = useState("ai"); // "ai" | "custom_md"
+  const [ytRegenLang, setYtRegenLang] = useState("english");
+  const [ytRegenText, setYtRegenText] = useState("");
+  const [ytRegenerating, setYtRegenerating] = useState(false);
 
   // In-Document Search State
   const [docSearchOpen, setDocSearchOpen] = useState(false);
@@ -139,6 +154,7 @@ export const ReaderPage = () => {
   const [generatingCards, setGeneratingCards] = useState(false);
 
   const mainCanvasRef = useRef(null);
+  const ytPlayerRef = useRef(null);
   const saveTimeoutRef = useRef(null);
 
   useEffect(() => {
@@ -180,6 +196,10 @@ export const ReaderPage = () => {
           const initialPage = res.data.progress.currentPage || 1;
           setCurrentPage(initialPage);
           setInputPageVal(initialPage);
+          if (res.data.progress.videoLastPositionSeconds > 0) {
+            setVideoStartSeconds(res.data.progress.videoLastPositionSeconds);
+            setLiveVideoSeconds(res.data.progress.videoLastPositionSeconds);
+          }
         }
       }
 
@@ -210,10 +230,12 @@ export const ReaderPage = () => {
     if (Array.isArray(document.aiChapters) && document.aiChapters.length > 0) {
       return document.aiChapters.map((chap, idx) => ({
         id: `chapter-${idx}`,
+        chapterIndex: idx,
         level: 1,
         title: chap.title || `Chapter ${idx + 1}`,
         timestamp: chap.timestamp || "00:00",
         seconds: typeof chap.seconds === "number" ? chap.seconds : parseTimestampToSeconds(chap.timestamp),
+        completed: Boolean(chap.completed),
         pageNumber: Math.max(1, Math.round((idx + 1) * ((document.totalPages || 1) / Math.max(1, document.aiChapters.length))))
       }));
     }
@@ -248,15 +270,68 @@ export const ReaderPage = () => {
     }
   };
 
+  const seekVideoTo = (seconds = 0) => {
+    const cleanSec = Math.max(0, Math.floor(Number(seconds) || 0));
+    setShowVideoPlayer(true);
+    setVideoStartSeconds(cleanSec);
+    setVideoAutoPlay(true);
+    setLiveVideoSeconds(cleanSec);
+    if (ytPlayerRef.current && typeof ytPlayerRef.current.seekTo === "function") {
+      ytPlayerRef.current.seekTo(cleanSec, true);
+    }
+    if (mainCanvasRef.current && videoLayout === "stacked") {
+      mainCanvasRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleToggleChapter = async (chapterIndex, e) => {
+    e?.stopPropagation();
+    try {
+      const res = await toggleYouTubeChapter(id, chapterIndex);
+      if (res?.success && res.data) {
+        setDocument((prev) =>
+          prev
+            ? {
+                ...prev,
+                aiChapters: res.data.aiChapters,
+                progress: res.data.progress || prev.progress
+              }
+            : prev
+        );
+      }
+    } catch {
+      toast.error("Could not update chapter status.");
+    }
+  };
+
+  const handleRegenerateYouTube = async () => {
+    if (ytRegenMode === "custom_md" && !ytRegenText.trim()) {
+      toast.warning("Please paste Markdown/text notes first.");
+      return;
+    }
+    try {
+      setYtRegenerating(true);
+      const res = await regenerateYouTubeNotes(id, {
+        mode: ytRegenMode,
+        languageMode: ytRegenLang,
+        customText: ytRegenText
+      });
+      if (res?.success && res.data) {
+        setDocument(res.data);
+        setYtModalOpen(false);
+        toast.success(res.message || "Updated video notes!");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not update video notes.");
+    } finally {
+      setYtRegenerating(false);
+    }
+  };
+
   const handleTocClick = (item) => {
     closeSidebarOnMobile();
     if (isYouTubeDoc && item.id?.startsWith("chapter-")) {
-      setShowVideoPlayer(true);
-      setVideoStartSeconds(item.seconds ?? parseTimestampToSeconds(item.timestamp));
-      setVideoAutoPlay(true);
-      if (mainCanvasRef.current && videoLayout === "stacked") {
-        mainCanvasRef.current.scrollTo({ top: 0, behavior: "smooth" });
-      }
+      seekVideoTo(item.seconds ?? parseTimestampToSeconds(item.timestamp));
       return;
     }
     if (item.id?.startsWith("heading-")) {
@@ -430,6 +505,12 @@ export const ReaderPage = () => {
     }
   };
 
+  const handleCaptureTimestampForNote = () => {
+    const curSec = ytPlayerRef.current?.getCurrentTime?.() ?? liveVideoSeconds ?? 0;
+    const cleanSec = Math.max(0, Math.floor(curSec));
+    setCapturedTimestamp({ seconds: cleanSec, label: formatSeconds(cleanSec) });
+  };
+
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!newNoteContent.trim()) return;
@@ -438,13 +519,18 @@ export const ReaderPage = () => {
       const res = await createNote({
         documentId: id,
         pageNumber: currentPage,
-        title: newNoteTitle || `Note Page ${currentPage}`,
+        timestampSeconds: isYouTubeDoc && capturedTimestamp ? capturedTimestamp.seconds : null,
+        timestampLabel: isYouTubeDoc && capturedTimestamp ? capturedTimestamp.label : "",
+        title:
+          newNoteTitle ||
+          (isYouTubeDoc && capturedTimestamp ? `Note @ ${capturedTimestamp.label}` : `Note Page ${currentPage}`),
         content: newNoteContent
       });
       if (res.success) {
         setNotes([res.data, ...notes]);
         setNewNoteContent("");
         setNewNoteTitle("");
+        setCapturedTimestamp(null);
       }
     } catch (err) {
       console.error("Failed to create note:", err);
@@ -489,6 +575,15 @@ export const ReaderPage = () => {
   };
 
   const handleCanvasClick = (e) => {
+    const tsBtn = e.target.closest("[data-yt-seconds]");
+    if (tsBtn && isYouTubeDoc) {
+      const sec = parseInt(tsBtn.getAttribute("data-yt-seconds") || "0", 10);
+      if (!Number.isNaN(sec)) {
+        seekVideoTo(sec);
+      }
+      return;
+    }
+
     const markTag = e.target.closest("mark[data-highlight-id]");
     if (markTag) {
       const hId = markTag.getAttribute("data-highlight-id");
@@ -695,7 +790,17 @@ export const ReaderPage = () => {
             />
           )}
 
-          {!isYouTubeDoc && (
+          {isYouTubeDoc ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Wand2}
+              onClick={() => setYtModalOpen(true)}
+              title="Regenerate Video Notes or Attach Custom Markdown"
+            >
+              <span className="hidden xl:inline">Update Notes</span>
+            </Button>
+          ) : (
             <Button
               variant="ghost"
               size="sm"
@@ -909,11 +1014,9 @@ export const ReaderPage = () => {
               <div className="space-y-1">
                 {tableOfContents && tableOfContents.length > 0 ? (
                   tableOfContents.map((item, idx) => (
-                    <button
+                    <div
                       key={item.id || idx}
-                      type="button"
-                      onClick={() => handleTocClick(item)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-md text-xs flex items-center justify-between transition-colors ${
+                      className={`w-full px-2 py-1.5 rounded-md text-xs flex items-center gap-2 transition-colors ${
                         item.level === 1
                           ? "font-semibold text-zinc-100 bg-white/[0.02]"
                           : item.level === 2
@@ -921,11 +1024,33 @@ export const ReaderPage = () => {
                           : "pl-6 text-zinc-400"
                       } hover:text-white hover:bg-white/[0.06]`}
                     >
-                      <span className="truncate pr-2">{item.title}</span>
-                      <span className="text-[10px] font-mono text-zinc-500 shrink-0">
-                        {item.timestamp ? item.timestamp : `P.${item.pageNumber}`}
-                      </span>
-                    </button>
+                      {isYouTubeDoc && typeof item.chapterIndex === "number" && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleChapter(item.chapterIndex, e)}
+                          className="shrink-0 text-zinc-500 hover:text-emerald-400 cursor-pointer"
+                          title={item.completed ? "Mark chapter unwatched" : "Mark chapter watched"}
+                        >
+                          {item.completed ? (
+                            <CheckCircle2 size={14} className="text-emerald-400" />
+                          ) : (
+                            <Circle size={14} />
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleTocClick(item)}
+                        className="flex-1 min-w-0 text-left flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className={`truncate ${item.completed ? "line-through text-zinc-500" : ""}`}>
+                          {item.title}
+                        </span>
+                        <span className="text-[10px] font-mono text-zinc-500 shrink-0">
+                          {item.timestamp ? item.timestamp : `P.${item.pageNumber}`}
+                        </span>
+                      </button>
+                    </div>
                   ))
                 ) : (
                   <div className="text-center py-8 text-xs text-zinc-500">
@@ -1000,9 +1125,33 @@ export const ReaderPage = () => {
             {activeTab === "notes" && (
               <div className="space-y-3">
                 <form onSubmit={handleAddNote} className="space-y-2 pb-3 border-b border-white/[0.06]">
+                  {isYouTubeDoc && (
+                    <div className="flex items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        icon={Clock}
+                        onClick={handleCaptureTimestampForNote}
+                        className="text-[11px] h-7"
+                      >
+                        Pin @ {formatSeconds(liveVideoSeconds)}
+                      </Button>
+                      {capturedTimestamp && (
+                        <button
+                          type="button"
+                          onClick={() => setCapturedTimestamp(null)}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 hover:bg-rose-500/20 hover:text-rose-300"
+                          title="Remove pinned timestamp"
+                        >
+                          Pinned {capturedTimestamp.label} ×
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <textarea
                     rows={2}
-                    placeholder="Write a personal study note..."
+                    placeholder={isYouTubeDoc ? "Write a timestamped video note..." : "Write a personal study note..."}
                     value={newNoteContent}
                     onChange={(e) => setNewNoteContent(e.target.value)}
                     className="w-full p-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/[0.2] font-mono"
@@ -1014,9 +1163,20 @@ export const ReaderPage = () => {
 
                 <div className="space-y-2">
                   {notes.map((n) => (
-                    <div key={n._id} className="p-3 rounded-md bg-[#0E1015] border border-white/[0.06] space-y-1">
+                    <div key={n._id} className="p-3 rounded-md bg-[#0E1015] border border-white/[0.06] space-y-1.5">
                       <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500">
-                        <span>Page {n.pageNumber}</span>
+                        {typeof n.timestampSeconds === "number" && isYouTubeDoc ? (
+                          <button
+                            type="button"
+                            onClick={() => seekVideoTo(n.timestampSeconds)}
+                            className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/30 font-semibold cursor-pointer"
+                            title="Jump video to this note's timestamp"
+                          >
+                            ▶ {n.timestampLabel || formatSeconds(n.timestampSeconds)}
+                          </button>
+                        ) : (
+                          <span>Page {n.pageNumber}</span>
+                        )}
                         <button
                           type="button"
                           onClick={async () => {
@@ -1120,20 +1280,21 @@ export const ReaderPage = () => {
 
                       {showVideoPlayer && (
                         <div className="relative aspect-video w-full bg-black">
-                          {ytEmbedUrl ? (
-                            <iframe
-                              key={`${ytVideoId}-${videoStartSeconds}-${videoAutoPlay}`}
-                              src={ytEmbedUrl}
-                              title={document.title}
-                              className="w-full h-full border-none"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                              allowFullScreen
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400 p-4 text-center">
-                              Video embed URL unavailable. Use the YouTube link above.
-                            </div>
-                          )}
+                          <YouTubeStudyPlayer
+                            ref={ytPlayerRef}
+                            videoId={ytVideoId}
+                            title={document.title}
+                            initialSeconds={videoStartSeconds}
+                            onTimeUpdate={setLiveVideoSeconds}
+                            onProgressSave={(sec, dur) => {
+                              updateReadingProgress(id, {
+                                currentPage,
+                                videoLastPositionSeconds: sec,
+                                videoDurationSeconds: dur,
+                                timeSpentIncrementSeconds: 10
+                              }).catch(() => {});
+                            }}
+                          />
                         </div>
                       )}
                     </div>
@@ -1157,20 +1318,21 @@ export const ReaderPage = () => {
                 <div className="space-y-4">
                   <div className="rounded-xl overflow-hidden border border-white/[0.1] bg-black shadow-2xl">
                     <div className="relative aspect-video w-full bg-black">
-                      {ytEmbedUrl ? (
-                        <iframe
-                          key={`full-${ytVideoId}-${videoStartSeconds}-${videoAutoPlay}`}
-                          src={ytEmbedUrl}
-                          title={document.title}
-                          className="w-full h-full border-none"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400 p-4">
-                          Video embed URL unavailable.
-                        </div>
-                      )}
+                      <YouTubeStudyPlayer
+                        ref={ytPlayerRef}
+                        videoId={ytVideoId}
+                        title={document.title}
+                        initialSeconds={videoStartSeconds}
+                        onTimeUpdate={setLiveVideoSeconds}
+                        onProgressSave={(sec, dur) => {
+                          updateReadingProgress(id, {
+                            currentPage,
+                            videoLastPositionSeconds: sec,
+                            videoDurationSeconds: dur,
+                            timeSpentIncrementSeconds: 10
+                          }).catch(() => {});
+                        }}
+                      />
                     </div>
                   </div>
 
@@ -1193,26 +1355,41 @@ export const ReaderPage = () => {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {document.aiChapters.map((ch, idx) => (
-                          <button
+                          <div
                             key={idx}
-                            type="button"
-                            onClick={() => {
-                              setVideoStartSeconds(
-                                typeof ch.seconds === "number"
-                                  ? ch.seconds
-                                  : parseTimestampToSeconds(ch.timestamp)
-                              );
-                              setVideoAutoPlay(true);
-                            }}
-                            className="p-2.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-indigo-500/40 text-left flex items-start gap-2.5 transition-colors cursor-pointer"
+                            className="p-2.5 rounded-lg bg-[#08090C] border border-white/[0.08] hover:border-indigo-500/40 flex items-center gap-2.5 transition-colors"
                           >
-                            <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono text-[11px] font-bold shrink-0">
-                              {ch.timestamp || "00:00"}
-                            </span>
-                            <span className="text-xs font-medium text-zinc-200 line-clamp-2">
-                              {ch.title}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleChapter(idx, e)}
+                              className="shrink-0 text-zinc-500 hover:text-emerald-400 cursor-pointer"
+                              title={ch.completed ? "Mark chapter unwatched" : "Mark chapter watched"}
+                            >
+                              {ch.completed ? (
+                                <CheckCircle2 size={15} className="text-emerald-400" />
+                              ) : (
+                                <Circle size={15} />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                seekVideoTo(
+                                  typeof ch.seconds === "number"
+                                    ? ch.seconds
+                                    : parseTimestampToSeconds(ch.timestamp)
+                                )
+                              }
+                              className="flex-1 min-w-0 text-left flex items-start gap-2.5 cursor-pointer"
+                            >
+                              <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono text-[11px] font-bold shrink-0">
+                                {ch.timestamp || "00:00"}
+                              </span>
+                              <span className={`text-xs font-medium line-clamp-2 ${ch.completed ? "line-through text-zinc-500" : "text-zinc-200"}`}>
+                                {ch.title}
+                              </span>
+                            </button>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -1314,6 +1491,84 @@ export const ReaderPage = () => {
           <p className="text-[11px] text-zinc-400 leading-relaxed">
             Re-parses the stored document using StudyFlow&apos;s updated DOCX/PDF/MD parser without re-uploading.
           </p>
+        </div>
+      </Modal>
+
+      {/* Regenerate / Attach Custom Notes Modal for YouTube Videos */}
+      <Modal
+        isOpen={ytModalOpen}
+        onClose={() => setYtModalOpen(false)}
+        title="Update Video Study Notes"
+        icon={Wand2}
+        description="Regenerate AI notes (English or Bilingual Marathi) OR attach your own formatted Markdown (.md) notes."
+        maxWidth="max-w-xl"
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setYtModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="indigo" size="sm" loading={ytRegenerating} onClick={handleRegenerateYouTube}>
+              {ytRegenMode === "custom_md" ? "Attach Markdown Notes" : "Regenerate AI Notes"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 bg-[#08090C] p-1 rounded-lg border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setYtRegenMode("ai")}
+              className={`py-2 px-3 rounded-md text-xs font-mono transition-colors cursor-pointer ${
+                ytRegenMode === "ai"
+                  ? "bg-[#1C202C] text-white font-semibold border border-indigo-500/40"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              AI Regenerate
+            </button>
+            <button
+              type="button"
+              onClick={() => setYtRegenMode("custom_md")}
+              className={`py-2 px-3 rounded-md text-xs font-mono transition-colors cursor-pointer ${
+                ytRegenMode === "custom_md"
+                  ? "bg-[#1C202C] text-white font-semibold border border-indigo-500/40"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Attach Custom .MD
+            </button>
+          </div>
+
+          {ytRegenMode === "ai" ? (
+            <>
+              <Select
+                label="Output Language"
+                value={ytRegenLang}
+                onChange={(e) => setYtRegenLang(e.target.value)}
+                options={[
+                  { value: "english", label: "English (Technical & Concise)" },
+                  { value: "bilingual_marathi", label: "Bilingual (English + Simple Marathi)" }
+                ]}
+              />
+              <Textarea
+                label="Optional Video Transcript Override"
+                rows={6}
+                placeholder="Leave blank to reuse/auto-fetch YouTube captions, or paste transcript text here..."
+                value={ytRegenText}
+                onChange={(e) => setYtRegenText(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </>
+          ) : (
+            <Textarea
+              label="Paste Formatted Markdown (.md) Notes"
+              rows={9}
+              placeholder="# Topic Title&#10;## [04:15] Concept Walkthrough&#10;```javascript&#10;// code example&#10;```"
+              value={ytRegenText}
+              onChange={(e) => setYtRegenText(e.target.value)}
+              className="font-mono text-xs"
+            />
+          )}
         </div>
       </Modal>
     </div>

@@ -52,6 +52,10 @@ const documentSchema = new mongoose.Schema(
       type: String,
       default: ""
     },
+    hasRealTranscript: {
+      type: Boolean,
+      default: false
+    },
     aiSummary: {
       type: String,
       default: ""
@@ -65,7 +69,8 @@ const documentSchema = new mongoose.Schema(
         timestamp: { type: String, default: "00:00" },
         seconds: { type: Number, default: 0 },
         title: { type: String, default: "" },
-        description: { type: String, default: "" }
+        description: { type: String, default: "" },
+        completed: { type: Boolean, default: false }
       }
     ],
     aiFlashcards: [

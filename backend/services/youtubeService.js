@@ -4,8 +4,44 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 /**
  * YouTube Study Service for StudyFlow Workspace
- * Parses YouTube URLs, extracts video ID/thumbnails, and synthesizes AI study notes, chapters, and revision flashcards via Google Gemini AI.
+ * Parses YouTube URLs, extracts video ID/thumbnails, fetches real captions/transcripts when available,
+ * and synthesizes AI study notes, chapters, and revision flashcards via Google Gemini AI.
  */
+
+export const formatSecondsToTimestamp = (totalSeconds = 0) => {
+  const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(remSec).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(remSec).padStart(2, "0")}`;
+};
+
+export const parseTimestampToSeconds = (ts = "00:00") => {
+  if (typeof ts === "number" && !Number.isNaN(ts)) return Math.max(0, Math.floor(ts));
+  if (!ts || typeof ts !== "string") return 0;
+  const parts = ts
+    .trim()
+    .split(":")
+    .map((n) => parseInt(n, 10));
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] || 0;
+};
+
+const decodeXmlEntities = (str = "") =>
+  str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 
 // Extract YouTube Video ID from any standard URL, short link, or embed link
 export const extractYouTubeVideoId = (url) => {
@@ -51,10 +87,164 @@ export const fetchYouTubeMetadata = async (url) => {
 };
 
 /**
+ * Attempt to fetch timestamped YouTube captions/transcript without external dependencies.
+ * Gracefully returns "" if captions are disabled, private, or network blocks YouTube.
+ */
+export const fetchYouTubeTranscript = async (videoId) => {
+  if (!videoId || videoId === "course") return "";
+  try {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const res = await fetch(watchUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept-Language": "en-US,en;q=0.9"
+      },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) return "";
+    const html = await res.text();
+
+    const tracksMatch = html.match(/"captionTracks"\s*:\s*(\[[\s\S]*?\])\s*,\s*"audioTracks"/);
+    if (!tracksMatch) return "";
+
+    let tracks = [];
+    try {
+      tracks = JSON.parse(tracksMatch[1]);
+    } catch {
+      return "";
+    }
+    if (!Array.isArray(tracks) || tracks.length === 0) return "";
+
+    const preferredTrack =
+      tracks.find((t) => t.languageCode?.startsWith("en") && !t.kind) ||
+      tracks.find((t) => t.languageCode?.startsWith("en")) ||
+      tracks[0];
+
+    if (!preferredTrack?.baseUrl) return "";
+
+    const captionRes = await fetch(preferredTrack.baseUrl, {
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!captionRes.ok) return "";
+    const xml = await captionRes.text();
+
+    const segments = [];
+    const textTagRegex = /<text\s+start="([^"]+)"[^>]*>([\s\S]*?)<\/text>/g;
+    let m;
+    while ((m = textTagRegex.exec(xml)) !== null) {
+      const startSec = parseFloat(m[1]) || 0;
+      const content = decodeXmlEntities(m[2].replace(/<[^>]+>/g, " "));
+      if (content) {
+        segments.push(`[${formatSecondsToTimestamp(startSec)}] ${content}`);
+      }
+    }
+
+    if (segments.length === 0) return "";
+    return segments.join("\n").slice(0, 18000);
+  } catch (err) {
+    console.warn("[YouTube Transcript] Unavailable:", err?.message || err);
+    return "";
+  }
+};
+
+/**
+ * Render structured StudyReader HTML for YouTube Video Notes with clickable seek timestamps
+ */
+export const buildYouTubeNotesHtml = ({
+  title,
+  aiSummary,
+  aiDeepArticle = "",
+  aiKeyPoints = [],
+  aiChapters = [],
+  aiFlashcards = [],
+  hasRealTranscript = false
+}) => {
+  return `
+    <h2 class="text-2xl font-extrabold text-white mt-6 mb-4 border-b border-white/[0.08] pb-3 tracking-tight">
+      🎬 ${title} — Video Study Notes
+    </h2>
+
+    <div class="my-4 p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-zinc-200 shadow-md">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Executive Summary
+        </h3>
+        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+          hasRealTranscript
+            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+            : "bg-zinc-800 border-white/[0.08] text-zinc-400"
+        }">
+          ${hasRealTranscript ? "Transcript-Backed AI Notes" : "Topic-Synthesized Notes"}
+        </span>
+      </div>
+      <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed font-sans">${aiSummary}</p>
+    </div>
+
+    ${aiDeepArticle || ""}
+
+    <h3 class="text-lg font-bold text-indigo-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 📌 Key Study Takeaways
+    </h3>
+    <ul class="list-disc list-inside space-y-2.5 my-3 text-zinc-300 text-sm pl-2">
+      ${aiKeyPoints.map((pt) => `<li class="leading-relaxed"><strong class="font-semibold text-zinc-100">${pt}</strong></li>`).join("")}
+    </ul>
+
+    <h3 class="text-lg font-bold text-purple-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-purple-500 inline-block"></span> ⏱️ Clickable Video Chapters
+    </h3>
+    <div class="space-y-3 my-4">
+      ${aiChapters
+        .map((ch) => {
+          const sec = typeof ch.seconds === "number" ? ch.seconds : parseTimestampToSeconds(ch.timestamp);
+          const label = ch.timestamp || formatSecondsToTimestamp(sec);
+          return `
+        <div class="p-3.5 bg-[#0E1015] border border-white/[0.08] rounded-xl flex items-start gap-3">
+          <button type="button" data-yt-seconds="${sec}" class="yt-timestamp-jump px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-300 font-mono text-xs font-bold shrink-0 cursor-pointer transition-colors" title="Jump video to ${label}">
+            ▶ ${label}
+          </button>
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-white mb-0.5">${ch.title}</h4>
+            <p class="text-xs text-zinc-400">${ch.description || ""}</p>
+          </div>
+        </div>
+      `;
+        })
+        .join("")}
+    </div>
+
+    <h3 class="text-lg font-bold text-emerald-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> ❓ Auto-Generated Revision Flashcards
+    </h3>
+    <div class="grid grid-cols-1 gap-3 my-4">
+      ${aiFlashcards
+        .map(
+          (fc, idx) => `
+        <div class="p-4 bg-[#0E1015] border border-emerald-500/25 rounded-2xl space-y-1.5 shadow-sm">
+          <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs">
+            <span>Card #${idx + 1}</span>
+          </div>
+          <p class="text-xs sm:text-sm font-semibold text-white">Q: ${fc.question}</p>
+          <p class="text-xs sm:text-sm text-zinc-300">A: ${fc.answer}</p>
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+  `;
+};
+
+/**
  * Synthesize Smart AI Study Notes & Chapter Highlights for YouTube Video using Google Gemini AI
  */
-export const generateYouTubeAINotes = async (title, videoId) => {
+export const generateYouTubeAINotes = async (title, videoId, options = {}) => {
+  const { transcriptText = "", languageMode = "english" } = options;
   const cleanTitle = title.replace(/[^\w\s-]/gi, "").trim() || "Course Video";
+
+  let resolvedTranscript = typeof transcriptText === "string" ? transcriptText.trim() : "";
+  if (!resolvedTranscript && videoId && videoId !== "course") {
+    resolvedTranscript = await fetchYouTubeTranscript(videoId);
+  }
+  const hasRealTranscript = Boolean(resolvedTranscript);
 
   let aiSummary = "";
   let aiKeyPoints = [];
@@ -74,33 +264,39 @@ export const generateYouTubeAINotes = async (title, videoId) => {
     ];
 
     const genAI = new GoogleGenerativeAI(apiKey);
+    const bilingualInstruction =
+      languageMode === "bilingual_marathi"
+        ? "Write summary, keyPoints, and deepArticle explanations in BOTH clear English AND simple Marathi (Devanagari script, e.g., English explanation followed by मराठी स्पष्टीकरण) for easy understanding."
+        : "Write clear, technical, interview-ready English explanations.";
+
+    const transcriptSection = hasRealTranscript
+      ? `\nREAL VIDEO TRANSCRIPT (with timestamps):\n"""\n${resolvedTranscript.slice(0, 16000)}\n"""\nExtract REAL timestamps, real topics, and real code/concepts directly from this transcript.`
+      : `\n(No transcript available — infer structured curriculum sections from the video title.)`;
 
     const prompt = `
       You are an expert AI professor for the StudyFlow learning workspace.
       Generate comprehensive, deep, structured technical study notes for the YouTube course titled: "${cleanTitle}" (Video ID: ${videoId}).
+      ${bilingualInstruction}
+      ${transcriptSection}
+
       Provide your response as a valid JSON object ONLY with the following exact keys:
       {
-        "summary": "Exhaustive 3-4 sentence summary explaining core architecture, concepts, and goals of this course.",
+        "summary": "Exhaustive 3-4 sentence summary explaining core architecture, concepts, and goals of this video.",
         "keyPoints": [
-          "Detailed takeaway 1 explaining core concepts & syntax",
-          "Detailed takeaway 2 covering state management & side effects",
-          "Detailed takeaway 3 covering performance optimizations & best practices",
-          "Detailed takeaway 4 with real-world application & deployment"
+          "Detailed takeaway 1",
+          "Detailed takeaway 2",
+          "Detailed takeaway 3",
+          "Detailed takeaway 4"
         ],
         "chapters": [
-          { "timestamp": "00:00", "seconds": 0, "title": "Course Introduction & Setup", "description": "Setting up prerequisites, environment tools, and learning objectives." },
-          { "timestamp": "12:30", "seconds": 750, "title": "Core Architecture & Fundamentals", "description": "Understanding components, syntax rules, and underlying mechanics." },
-          { "timestamp": "45:10", "seconds": 2710, "title": "State Management & Reactivity Patterns", "description": "Hooks usage, state immutability, and re-rendering triggers." },
-          { "timestamp": "01:20:15", "seconds": 4815, "title": "Advanced API Integration & Custom Hooks", "description": "Connecting backend APIs, handling async loading states, and custom hooks encapsulation." },
-          { "timestamp": "02:40:00", "seconds": 9600, "title": "Project Building & Industry Best Practices", "description": "Structuring production applications, error boundaries, and deployment." }
+          { "timestamp": "00:00", "seconds": 0, "title": "Chapter Title", "description": "What is covered in this chapter." }
         ],
         "flashcards": [
-          { "question": "What is the primary role of components in ${cleanTitle}?", "answer": "Components act as reusable, isolated UI building blocks that manage their own state and render dynamic data." },
-          { "question": "How does state management differ from props?", "answer": "Props are read-only data passed down from parent components, while state is mutable data managed within the component." },
-          { "question": "What are key best practices for performance optimization?", "answer": "Memoization, lazy loading, minimizing unnecessary re-renders, and proper cleanup of side effects." }
+          { "question": "Clear revision question?", "answer": "Concise accurate answer." }
         ],
-        "deepArticle": "<h3 class='text-xl font-bold text-indigo-300 mt-6 mb-3'>1. Deep Concept Overview</h3><p class='text-sm text-slate-300 leading-relaxed mb-4'>Detailed explanation of ${cleanTitle} principles, syntax, and workflow.</p><h3 class='text-xl font-bold text-purple-300 mt-6 mb-3'>2. Code & Implementation Walkthrough</h3><p class='text-sm text-slate-300 leading-relaxed mb-4'>Step-by-step code example demonstrating real-world usage.</p>"
+        "deepArticle": "<h3 class='text-xl font-bold text-indigo-300 mt-6 mb-3'>1. Deep Concept Overview</h3><p class='text-sm text-slate-300 leading-relaxed mb-4'>Detailed explanation...</p>"
       }
+      Generate 4 to 8 realistic chapters ordered by ascending seconds, and 4 to 6 high-yield flashcards.
       Do NOT wrap in markdown code blocks. Return ONLY pure valid JSON.
     `;
 
@@ -110,18 +306,29 @@ export const generateYouTubeAINotes = async (title, videoId) => {
         const model = genAI.getGenerativeModel({ model: modelName });
         const result = await model.generateContent(prompt);
         const textResponse = result.response.text();
-        
+
         const cleanJsonStr = textResponse.replace(/```json/g, "").replace(/```/g, "").trim();
         const parsed = JSON.parse(cleanJsonStr);
 
         if (parsed.summary) aiSummary = parsed.summary;
         if (Array.isArray(parsed.keyPoints)) aiKeyPoints = parsed.keyPoints;
-        if (Array.isArray(parsed.chapters)) aiChapters = parsed.chapters;
+        if (Array.isArray(parsed.chapters)) {
+          aiChapters = parsed.chapters.map((c) => {
+            const sec = typeof c.seconds === "number" ? Math.max(0, Math.floor(c.seconds)) : parseTimestampToSeconds(c.timestamp);
+            return {
+              timestamp: c.timestamp || formatSecondsToTimestamp(sec),
+              seconds: sec,
+              title: c.title || "Chapter",
+              description: c.description || "",
+              completed: false
+            };
+          });
+        }
         if (Array.isArray(parsed.flashcards)) aiFlashcards = parsed.flashcards;
         if (parsed.deepArticle) aiDeepArticle = parsed.deepArticle;
 
         console.log(`[StudyFlow Gemini AI] Successfully generated notes using model: ${modelName}`);
-        break; // Exit retry loop on success!
+        break;
       } catch (err) {
         console.warn(`[StudyFlow Gemini AI] Model ${modelName} notice (${err.message}). Retrying next model...`);
       }
@@ -130,7 +337,7 @@ export const generateYouTubeAINotes = async (title, videoId) => {
 
   // Fallback defaults if AI call is empty or unparseable
   if (!aiSummary) {
-    aiSummary = `This course "${cleanTitle}" provides a comprehensive, step-by-step breakdown of core concepts, real-world applications, and practical problem-solving techniques. It covers key theoretical foundations and actionable insights for effective exam preparation and conceptual mastery.`;
+    aiSummary = `This course "${cleanTitle}" provides a comprehensive, step-by-step breakdown of core concepts, real-world applications, and practical problem-solving techniques.`;
   }
 
   if (aiKeyPoints.length === 0) {
@@ -144,10 +351,10 @@ export const generateYouTubeAINotes = async (title, videoId) => {
 
   if (aiChapters.length === 0) {
     aiChapters = [
-      { timestamp: "00:00", seconds: 0, title: "Course Introduction & Overview", description: "Setting up the learning context, objectives, and foundational principles." },
-      { timestamp: "02:30", seconds: 150, title: "Core Concepts & Architecture", description: "Deep dive into main mechanisms, definitions, and component breakdown." },
-      { timestamp: "07:15", seconds: 435, title: "Practical Examples & Live Demo", description: "Hands-on implementation, code walkthrough, and practical examples." },
-      { timestamp: "14:40", seconds: 880, title: "Summary & Exam Review Notes", description: "Recap of essential formulas, principles, and high-yield revision topics." }
+      { timestamp: "00:00", seconds: 0, title: "Course Introduction & Overview", description: "Setting up the learning context, objectives, and foundational principles.", completed: false },
+      { timestamp: "02:30", seconds: 150, title: "Core Concepts & Architecture", description: "Deep dive into main mechanisms, definitions, and component breakdown.", completed: false },
+      { timestamp: "07:15", seconds: 435, title: "Practical Examples & Live Demo", description: "Hands-on implementation, code walkthrough, and practical examples.", completed: false },
+      { timestamp: "14:40", seconds: 880, title: "Summary & Exam Review Notes", description: "Recap of essential formulas, principles, and high-yield revision topics.", completed: false }
     ];
   }
 
@@ -159,66 +366,23 @@ export const generateYouTubeAINotes = async (title, videoId) => {
     ];
   }
 
-  // Generated Notion-style HTML for StudyReader (Dark Luxury Theme compatible)
-  const formattedHtml = `
-    <h2 class="text-2xl font-extrabold text-white mt-6 mb-4 border-b border-white/[0.08] pb-3 tracking-tight">
-      🎬 ${cleanTitle} — Gemini AI Video Study Notes
-    </h2>
-
-    <div class="my-4 p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-zinc-200 shadow-md">
-      <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2 flex items-center gap-2">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Google Gemini AI Executive Summary
-      </h3>
-      <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed font-sans">${aiSummary}</p>
-    </div>
-
-    ${aiDeepArticle || ""}
-
-    <h3 class="text-lg font-bold text-indigo-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
-      <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 📌 Key Study Takeaways
-    </h3>
-    <ul class="list-disc list-inside space-y-2.5 my-3 text-zinc-300 text-sm pl-2">
-      ${aiKeyPoints.map((pt) => `<li class="leading-relaxed"><strong class="font-bold text-white">${pt}</strong></li>`).join("")}
-    </ul>
-
-    <h3 class="text-lg font-bold text-purple-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
-      <span class="w-2 h-2 rounded-full bg-purple-500 inline-block"></span> ⏱️ Video Chapter Timelines
-    </h3>
-    <div class="space-y-3 my-4">
-      ${aiChapters.map((ch) => `
-        <div class="p-3.5 bg-[#0E1015] border border-white/[0.08] rounded-xl flex items-start gap-3">
-          <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-xs font-bold shrink-0">
-            ${ch.timestamp}
-          </span>
-          <div class="min-w-0">
-            <h4 class="text-xs font-bold text-white mb-0.5">${ch.title}</h4>
-            <p class="text-xs text-zinc-400">${ch.description}</p>
-          </div>
-        </div>
-      `).join("")}
-    </div>
-
-    <h3 class="text-lg font-bold text-emerald-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
-      <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> ❓ Auto-Generated Revision Flashcards
-    </h3>
-    <div class="grid grid-cols-1 gap-3 my-4">
-      ${aiFlashcards.map((fc, idx) => `
-        <div class="p-4 bg-[#0E1015] border border-emerald-500/25 rounded-2xl space-y-1.5 shadow-sm">
-          <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs">
-            <span>Card #${idx + 1}</span>
-          </div>
-          <p class="text-xs sm:text-sm font-semibold text-white">Q: ${fc.question}</p>
-          <p class="text-xs sm:text-sm text-zinc-300">A: ${fc.answer}</p>
-        </div>
-      `).join("")}
-    </div>
-  `;
+  const formattedHtml = buildYouTubeNotesHtml({
+    title: cleanTitle,
+    aiSummary,
+    aiDeepArticle,
+    aiKeyPoints,
+    aiChapters,
+    aiFlashcards,
+    hasRealTranscript
+  });
 
   return {
     aiSummary,
     aiKeyPoints,
     aiChapters,
     aiFlashcards,
+    hasRealTranscript,
+    rawTranscript: resolvedTranscript ? resolvedTranscript.slice(0, 12000) : "",
     extractedText: formattedHtml
   };
 };

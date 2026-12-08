@@ -1,9 +1,18 @@
 import React from "react";
-import { Play, Trash2, ArrowRight } from "lucide-react";
-import { Card, CardHeader, CardContent, CardFooter, Badge, Button } from "../ui";
+import { Play, Trash2, ArrowRight, CheckCircle2, Clock } from "lucide-react";
+import { Card, CardContent, CardFooter, Badge, Button, ProgressBar } from "../ui";
+
+const formatShortDuration = (sec = 0) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+};
 
 /**
- * VideoCard - Standardized YouTube Video Course Card with AI Notes Overlay
+ * VideoCard - Standardized YouTube Video Course Card with AI Notes Overlay & Progress
  */
 export const VideoCard = ({
   document: doc,
@@ -14,7 +23,11 @@ export const VideoCard = ({
   const thumbnail =
     doc.youtubeThumbnail ||
     `https://img.youtube.com/vi/${doc.youtubeVideoId}/hqdefault.jpg`;
-  const chapterCount = doc.aiChapters?.length || 0;
+  const chapters = Array.isArray(doc.aiChapters) ? doc.aiChapters : [];
+  const chapterCount = chapters.length;
+  const completedChapters = chapters.filter((c) => c.completed).length;
+  const completionPct = Math.round(doc.progress?.completionPercentage || 0);
+  const lastSec = doc.progress?.videoLastPositionSeconds || 0;
 
   return (
     <Card
@@ -44,6 +57,13 @@ export const VideoCard = ({
             YouTube
           </Badge>
         </div>
+
+        {lastSec > 10 && (
+          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/10 text-[10px] font-mono text-emerald-300 flex items-center gap-1">
+            <Clock size={10} />
+            Resume @ {formatShortDuration(lastSec)}
+          </div>
+        )}
       </div>
 
       <CardContent className="space-y-2 py-0">
@@ -58,16 +78,31 @@ export const VideoCard = ({
           <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
             {doc.aiSummary}
           </p>
-        ) : chapterCount > 0 ? (
-          <span className="text-[10px] font-mono text-zinc-500">
-            {chapterCount} AI Chapters
-          </span>
         ) : null}
+
+        {(chapterCount > 0 || completionPct > 0) && (
+          <div className="pt-1 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500">
+              <span className="flex items-center gap-1">
+                <CheckCircle2 size={10} className={completedChapters > 0 ? "text-emerald-400" : "text-zinc-600"} />
+                {chapterCount > 0 ? `${completedChapters}/${chapterCount} chapters` : "Watch progress"}
+              </span>
+              <span className={completionPct >= 95 ? "text-emerald-400 font-semibold" : "text-zinc-300"}>
+                {completionPct}%
+              </span>
+            </div>
+            <ProgressBar
+              value={completionPct}
+              size="xs"
+              variant={completionPct >= 95 ? "success" : "accent"}
+            />
+          </div>
+        )}
       </CardContent>
 
       <CardFooter className="pt-2 text-xs flex items-center justify-between">
         <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1">
-          Watch & Notes <ArrowRight size={12} />
+          {lastSec > 10 ? "Resume & Notes" : "Watch & Notes"} <ArrowRight size={12} />
         </span>
 
         {onDelete && (

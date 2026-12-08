@@ -100,6 +100,9 @@ export const LibraryPage = () => {
   const [showYouTubeModal, setShowYouTubeModal] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [ytCustomTitle, setYtCustomTitle] = useState("");
+  const [ytLanguageMode, setYtLanguageMode] = useState("english");
+  const [ytShowCustomInput, setYtShowCustomInput] = useState(false);
+  const [ytCustomNotes, setYtCustomNotes] = useState("");
   const [ytImporting, setYtImporting] = useState(false);
   const [ytError, setYtError] = useState("");
 
@@ -142,7 +145,9 @@ export const LibraryPage = () => {
       const res = await importYouTubeDocument({
         youtubeUrl,
         subjectId,
-        customTitle: ytCustomTitle
+        customTitle: ytCustomTitle,
+        customNotes: ytCustomNotes,
+        languageMode: ytLanguageMode
       });
 
       if (res.success) {
@@ -150,6 +155,8 @@ export const LibraryPage = () => {
         setShowYouTubeModal(false);
         setYoutubeUrl("");
         setYtCustomTitle("");
+        setYtCustomNotes("");
+        setYtShowCustomInput(false);
         navigate(`/document/${res.data._id}`);
       }
     } catch (err) {
@@ -815,6 +822,42 @@ export const LibraryPage = () => {
               value={ytCustomTitle}
               onChange={(e) => setYtCustomTitle(e.target.value)}
             />
+
+            <Select
+              label="AI Notes Language"
+              value={ytLanguageMode}
+              onChange={(e) => setYtLanguageMode(e.target.value)}
+              options={[
+                { value: "english", label: "English (Technical & Interview Ready)" },
+                { value: "bilingual_marathi", label: "Bilingual (English + Simple Marathi)" }
+              ]}
+            />
+
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setYtShowCustomInput((prev) => !prev)}
+                className="text-[11px] font-mono text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer"
+              >
+                {ytShowCustomInput
+                  ? "− Hide optional transcript / custom .md notes"
+                  : "+ Optional: Paste Video Transcript or Custom .md Notes"}
+              </button>
+              {ytShowCustomInput && (
+                <div className="mt-2">
+                  <Textarea
+                    rows={5}
+                    placeholder="Paste YouTube transcript OR your own formatted Markdown (.md) notes here..."
+                    value={ytCustomNotes}
+                    onChange={(e) => setYtCustomNotes(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Leave blank to auto-fetch YouTube captions when available, or paste Markdown notes to render with CodeBlocks.
+                  </p>
+                </div>
+              )}
+            </div>
 
             <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-800">
               <Button

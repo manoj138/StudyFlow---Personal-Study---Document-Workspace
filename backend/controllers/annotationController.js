@@ -111,11 +111,13 @@ export const getNotes = async (req, res, next) => {
 
 export const createNote = async (req, res, next) => {
   try {
-    const { documentId, pageNumber, title, content } = req.body;
+    const { documentId, pageNumber, timestampSeconds, timestampLabel, title, content } = req.body;
     const note = await Note.create({
       userId: req.user._id,
       documentId,
       pageNumber: pageNumber || 1,
+      timestampSeconds: typeof timestampSeconds === "number" ? Math.max(0, Math.floor(timestampSeconds)) : null,
+      timestampLabel: timestampLabel ? String(timestampLabel).trim() : "",
       title: title || "Untitled Note",
       content
     });

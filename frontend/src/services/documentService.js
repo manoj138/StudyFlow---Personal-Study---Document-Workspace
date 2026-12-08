@@ -7,11 +7,19 @@ export const uploadDocument = async (formData) => {
   return res.data;
 };
 
-export const importYouTubeDocument = async ({ youtubeUrl, subjectId, customTitle }) => {
+export const importYouTubeDocument = async ({
+  youtubeUrl,
+  subjectId,
+  customTitle,
+  customNotes = "",
+  languageMode = "english"
+}) => {
   const res = await API.post("/documents/import-youtube", {
     youtubeUrl,
     subjectId,
-    customTitle
+    customTitle,
+    customNotes,
+    languageMode
   });
   return res.data;
 };
@@ -68,5 +76,15 @@ export const reformatDocument = async (id, payload) => {
 
 export const generateDocumentStudyPack = async (id) => {
   const res = await API.post(`/documents/${id}/study-pack`);
+  return res.data;
+};
+
+export const toggleYouTubeChapter = async (documentId, chapterIndex) => {
+  const res = await API.patch(`/documents/${documentId}/chapters/${chapterIndex}/toggle`);
+  return res.data;
+};
+
+export const regenerateYouTubeNotes = async (documentId, payload) => {
+  const res = await API.post(`/documents/${documentId}/youtube-regenerate`, payload);
   return res.data;
 };

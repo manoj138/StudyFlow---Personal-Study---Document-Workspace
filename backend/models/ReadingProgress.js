@@ -26,6 +26,10 @@ const readingProgressSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    videoLastPositionSeconds: {
+      type: Number,
+      default: 0
+    },
     lastReadAt: {
       type: Date,
       default: Date.now

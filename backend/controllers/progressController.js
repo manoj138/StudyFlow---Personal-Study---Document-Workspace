@@ -27,7 +27,13 @@ export const getProgress = async (req, res, next) => {
 // @access  Private
 export const updateProgress = async (req, res, next) => {
   try {
-    const { currentPage, scrollPositionRatio, timeSpentIncrementSeconds } = req.body;
+    const {
+      currentPage,
+      scrollPositionRatio,
+      timeSpentIncrementSeconds,
+      videoLastPositionSeconds,
+      videoDurationSeconds
+    } = req.body;
     const documentId = req.params.documentId;
 
     const doc = await Document.findById(documentId);
@@ -37,7 +43,7 @@ export const updateProgress = async (req, res, next) => {
 
     const totalPages = doc.totalPages || 1;
     const pageNum = Math.min(Math.max(1, currentPage || 1), totalPages);
-    const completionPercentage = Math.round((pageNum / totalPages) * 100);
+    let completionPercentage = Math.round((pageNum / totalPages) * 100);
 
     let progress = await ReadingProgress.findOne({
       userId: req.user._id,
@@ -55,6 +61,27 @@ export const updateProgress = async (req, res, next) => {
     if (scrollPositionRatio !== undefined) {
       progress.scrollPositionRatio = scrollPositionRatio;
     }
+
+    if (doc.fileType === "youtube") {
+      if (typeof videoLastPositionSeconds === "number" && videoLastPositionSeconds >= 0) {
+        progress.videoLastPositionSeconds = Math.floor(videoLastPositionSeconds);
+      }
+      const chapters = Array.isArray(doc.aiChapters) ? doc.aiChapters : [];
+      if (chapters.length > 0) {
+        const doneCount = chapters.filter((c) => c.completed).length;
+        const chapterPct = Math.round((doneCount / chapters.length) * 100);
+        const timePct =
+          typeof videoDurationSeconds === "number" && videoDurationSeconds > 0 && typeof videoLastPositionSeconds === "number"
+            ? Math.min(100, Math.round((videoLastPositionSeconds / videoDurationSeconds) * 100))
+            : 0;
+        completionPercentage = Math.max(chapterPct, timePct, progress.completionPercentage || 0);
+      } else if (typeof videoDurationSeconds === "number" && videoDurationSeconds > 0 && typeof videoLastPositionSeconds === "number") {
+        completionPercentage = Math.min(100, Math.round((videoLastPositionSeconds / videoDurationSeconds) * 100));
+      } else {
+        completionPercentage = progress.completionPercentage || 0;
+      }
+    }
+
     progress.completionPercentage = completionPercentage;
     progress.lastReadAt = new Date();
 

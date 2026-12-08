@@ -7,7 +7,7 @@ import { Bookmark } from "../models/Bookmark.js";
 import { Highlight } from "../models/Highlight.js";
 import { Note } from "../models/Note.js";
 import { processUploadedDocument, generateDocumentStudyPack } from "../services/documentProcessorService.js";
-import { fetchYouTubeMetadata, generateYouTubeAINotes } from "../services/youtubeService.js";
+import { fetchYouTubeMetadata, generateYouTubeAINotes, parseTimestampToSeconds, formatSecondsToTimestamp } from "../services/youtubeService.js";
 import {
   DOCUMENT_FORMAT_PRESETS,
   CANONICAL_AUTHORING_PROMPT,
@@ -15,12 +15,50 @@ import {
   VALID_FILE_TYPES
 } from "../data/documentFormatPresets.js";
 
+const looksLikeMarkdownNotes = (text = "") => {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return false;
+  const hasMdHeadings = /^#{1,4}\s+/m.test(trimmed);
+  const hasCodeFence = /```[a-zA-Z0-9_-]*[\r\n]/.test(trimmed);
+  const hasPipeTable = /^\|\s*[^|]+\|/m.test(trimmed);
+  const hasTimestampTranscriptLines = (trimmed.match(/^\[\d{1,2}:\d{2}(?::\d{2})?\]/gm) || []).length >= 2;
+  if (hasTimestampTranscriptLines && !hasCodeFence) return false;
+  return hasMdHeadings || hasCodeFence || hasPipeTable;
+};
+
+const extractChaptersFromMarkdown = (mdText = "") => {
+  const chapters = [];
+  const lines = String(mdText || "").split(/\r?\n/);
+  const regex = /^(?:#{1,4}\s*)?(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?)\s*[-–:\s]*(.+)$/;
+  for (const line of lines) {
+    const m = line.trim().match(regex);
+    if (m) {
+      const ts = m[1];
+      const sec = parseTimestampToSeconds(ts);
+      chapters.push({
+        timestamp: formatSecondsToTimestamp(sec),
+        seconds: sec,
+        title: m[2].trim().slice(0, 100),
+        description: "",
+        completed: false
+      });
+    }
+  }
+  return chapters;
+};
+
 // @desc    Import YouTube video URL and generate AI notes & timestamps
 // @route   POST /api/documents/import-youtube
 // @access  Private
 export const importYouTubeDocument = async (req, res, next) => {
   try {
-    const { youtubeUrl, subjectId, customTitle } = req.body;
+    const {
+      youtubeUrl,
+      subjectId,
+      customTitle,
+      customNotes = "",
+      languageMode = "english"
+    } = req.body;
     if (!youtubeUrl) {
       return res.status(400).json({ success: false, error: "YouTube URL is required" });
     }
@@ -53,17 +91,48 @@ export const importYouTubeDocument = async (req, res, next) => {
       documentId: newDoc._id,
       currentPage: 1,
       scrollPositionRatio: 0,
-      completionPercentage: 0
+      completionPercentage: 0,
+      videoLastPositionSeconds: 0
     });
 
-    // Generate AI Notes, Chapters & Flashcards
-    const aiData = await generateYouTubeAINotes(docTitle, ytData.videoId);
+    const trimmedCustom = String(customNotes || "").trim();
 
-    newDoc.extractedText = aiData.extractedText;
-    newDoc.aiSummary = aiData.aiSummary;
-    newDoc.aiKeyPoints = aiData.aiKeyPoints;
-    newDoc.aiChapters = aiData.aiChapters;
-    newDoc.aiFlashcards = aiData.aiFlashcards;
+    if (trimmedCustom && looksLikeMarkdownNotes(trimmedCustom)) {
+      const processed = await processUploadedDocument(null, "md", {
+        formatPreset: "preserve_editorial",
+        title: docTitle,
+        rawSourceTextOverride: trimmedCustom
+      });
+      const extractedChapters = extractChaptersFromMarkdown(trimmedCustom);
+      newDoc.rawSourceText = processed.rawSourceText || trimmedCustom;
+      newDoc.extractedText = processed.extractedText;
+      newDoc.totalPages = processed.totalPages || 1;
+      newDoc.toc = processed.toc || [];
+      newDoc.aiChapters = extractedChapters;
+      if (processed.studyPack) {
+        newDoc.aiSummary = processed.studyPack.aiSummary || `Custom study notes attached for ${docTitle}.`;
+        newDoc.aiKeyPoints = processed.studyPack.aiKeyPoints || [];
+        newDoc.aiFlashcards = processed.studyPack.aiFlashcards || [];
+      }
+      newDoc.hasRealTranscript = true;
+    } else {
+      // Generate AI Notes, Chapters & Flashcards (auto-fetching real YouTube transcript when available)
+      const aiData = await generateYouTubeAINotes(docTitle, ytData.videoId, {
+        transcriptText: trimmedCustom,
+        languageMode: languageMode === "bilingual_marathi" ? "bilingual_marathi" : "english"
+      });
+
+      newDoc.extractedText = aiData.extractedText;
+      newDoc.aiSummary = aiData.aiSummary;
+      newDoc.aiKeyPoints = aiData.aiKeyPoints;
+      newDoc.aiChapters = aiData.aiChapters;
+      newDoc.aiFlashcards = aiData.aiFlashcards;
+      newDoc.hasRealTranscript = Boolean(aiData.hasRealTranscript);
+      if (aiData.rawTranscript) {
+        newDoc.rawSourceText = aiData.rawTranscript;
+      }
+    }
+
     newDoc.processingStatus = "ready";
     newDoc.processingProgress = 100;
     await newDoc.save();
@@ -187,8 +256,8 @@ export const getDocuments = async (req, res, next) => {
     if (sort === "title") sortOption = { title: 1 };
 
     const excludeFields = includeFlashcards === "1"
-      ? "-extractedText -rawSourceText -aiChapters"
-      : "-extractedText -rawSourceText -aiFlashcards -aiChapters";
+      ? "-extractedText -rawSourceText"
+      : "-extractedText -rawSourceText -aiFlashcards";
 
     const documents = await Document.find(query)
       .select(excludeFields)
@@ -522,6 +591,125 @@ export const generateStudyPack = async (req, res, next) => {
         aiKeyPoints: document.aiKeyPoints,
         aiFlashcards: document.aiFlashcards
       }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Toggle completion status of a YouTube video chapter and update progress %
+// @route   PATCH /api/documents/:id/chapters/:chapterIndex/toggle
+// @access  Private
+export const toggleYouTubeChapter = async (req, res, next) => {
+  try {
+    const { id, chapterIndex } = req.params;
+    const idx = parseInt(chapterIndex, 10);
+
+    const document = await Document.findOne({ _id: id, userId: req.user._id });
+    if (!document) {
+      return res.status(404).json({ success: false, error: "Document not found" });
+    }
+    if (document.fileType !== "youtube") {
+      return res.status(400).json({ success: false, error: "Chapter toggles are only available for video notes." });
+    }
+    if (Number.isNaN(idx) || idx < 0 || idx >= (document.aiChapters?.length || 0)) {
+      return res.status(400).json({ success: false, error: "Invalid chapter index." });
+    }
+
+    document.aiChapters[idx].completed = !document.aiChapters[idx].completed;
+    document.markModified("aiChapters");
+    await document.save();
+
+    const totalChapters = document.aiChapters.length;
+    const doneChapters = document.aiChapters.filter((c) => c.completed).length;
+    const chapterPct = totalChapters > 0 ? Math.round((doneChapters / totalChapters) * 100) : 0;
+
+    let progress = await ReadingProgress.findOne({ userId: req.user._id, documentId: document._id });
+    if (!progress) {
+      progress = new ReadingProgress({ userId: req.user._id, documentId: document._id });
+    }
+    progress.completionPercentage = chapterPct;
+    progress.lastReadAt = new Date();
+    await progress.save();
+
+    res.json({
+      success: true,
+      data: {
+        aiChapters: document.aiChapters,
+        progress
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Regenerate YouTube AI Notes (English or Bilingual Marathi) OR attach custom Markdown notes
+// @route   POST /api/documents/:id/youtube-regenerate
+// @access  Private
+export const regenerateYouTubeNotes = async (req, res, next) => {
+  try {
+    const { mode = "ai", languageMode = "english", customText = "" } = req.body;
+    const document = await Document.findOne({ _id: req.params.id, userId: req.user._id }).populate("subjectId", "name color icon");
+
+    if (!document) {
+      return res.status(404).json({ success: false, error: "Document not found" });
+    }
+    if (document.fileType !== "youtube") {
+      return res.status(400).json({ success: false, error: "Endpoint is only for YouTube video notes." });
+    }
+
+    const trimmedCustom = String(customText || "").trim();
+
+    if (mode === "custom_md") {
+      if (!trimmedCustom) {
+        return res.status(400).json({ success: false, error: "Please paste your Markdown/text notes first." });
+      }
+      const processed = await processUploadedDocument(null, "md", {
+        formatPreset: "preserve_editorial",
+        title: document.title,
+        rawSourceTextOverride: trimmedCustom
+      });
+      document.rawSourceText = processed.rawSourceText || trimmedCustom;
+      document.extractedText = processed.extractedText;
+      document.totalPages = processed.totalPages || 1;
+      document.toc = processed.toc || [];
+      if (processed.studyPack) {
+        if (processed.studyPack.aiSummary) document.aiSummary = processed.studyPack.aiSummary;
+        if (processed.studyPack.aiKeyPoints?.length) document.aiKeyPoints = processed.studyPack.aiKeyPoints;
+        if (processed.studyPack.aiFlashcards?.length) document.aiFlashcards = processed.studyPack.aiFlashcards;
+      }
+      const extractedChapters = extractChaptersFromMarkdown(trimmedCustom);
+      if (extractedChapters.length >= 2) {
+        document.aiChapters = extractedChapters;
+      }
+      document.hasRealTranscript = true;
+    } else {
+      const existingTranscript =
+        trimmedCustom || (!looksLikeMarkdownNotes(document.rawSourceText) ? document.rawSourceText : "");
+      const aiData = await generateYouTubeAINotes(document.title, document.youtubeVideoId || "course", {
+        transcriptText: existingTranscript,
+        languageMode: languageMode === "bilingual_marathi" ? "bilingual_marathi" : "english"
+      });
+      document.extractedText = aiData.extractedText;
+      document.toc = [];
+      document.aiSummary = aiData.aiSummary;
+      document.aiKeyPoints = aiData.aiKeyPoints;
+      document.aiChapters = aiData.aiChapters;
+      document.aiFlashcards = aiData.aiFlashcards;
+      document.hasRealTranscript = Boolean(aiData.hasRealTranscript);
+      if (aiData.rawTranscript) {
+        document.rawSourceText = aiData.rawTranscript;
+      }
+    }
+
+    await document.save();
+    const progress = await ReadingProgress.findOne({ userId: req.user._id, documentId: document._id });
+
+    res.json({
+      success: true,
+      message: mode === "custom_md" ? "Attached custom Markdown notes to video!" : "Video study notes regenerated!",
+      data: { ...document.toObject(), progress }
     });
   } catch (error) {
     next(error);
