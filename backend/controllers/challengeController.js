@@ -1,6 +1,11 @@
 import fs from "fs";
 import { ChallengeRoadmap } from "../models/ChallengeRoadmap.js";
+import { RoadmapFormatProfile } from "../models/RoadmapFormatProfile.js";
 import { Document } from "../models/Document.js";
+import {
+  ROADMAP_FILE_TYPE_FORMAT_PROMPTS,
+  ROADMAP_VALID_FILE_TYPES
+} from "../data/roadmapFormatPresets.js";
 import {
   extractTextFromFile,
   generateChallengeWithAI,
@@ -684,6 +689,104 @@ export const deleteChallenge = async (req, res, next) => {
     });
   } catch (error) {
     console.error("[Challenge Controller - deleteChallenge]:", error);
+    next(error);
+  }
+};
+
+const buildRoadmapFormatPromptResponse = (profileDoc) => {
+  const result = {};
+  for (const ft of ROADMAP_VALID_FILE_TYPES) {
+    const def = ROADMAP_FILE_TYPE_FORMAT_PROMPTS[ft];
+    const saved = profileDoc?.prompts?.[ft];
+    const hasCustom = Boolean(saved?.promptText && saved.promptText.trim());
+    result[ft] = {
+      fileType: ft,
+      label: def.label,
+      extension: def.extension,
+      parserRules: def.parserRules,
+      defaultPrompt: def.defaultPrompt,
+      promptText: hasCustom ? saved.promptText : def.defaultPrompt,
+      isCustomized: hasCustom,
+      updatedAt: saved?.updatedAt || null
+    };
+  }
+  return result;
+};
+
+/**
+ * Get user's per-file-type (.md, .txt, .docx, .pdf) Roadmap format prompts
+ */
+export const getRoadmapFormatPrompts = async (req, res, next) => {
+  try {
+    const profile = await RoadmapFormatProfile.findOne({ userId: req.user._id });
+    res.json({
+      success: true,
+      prompts: buildRoadmapFormatPromptResponse(profile)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Save custom Roadmap format prompt for a specific file type (md | txt | docx | pdf)
+ */
+export const updateRoadmapFormatPrompt = async (req, res, next) => {
+  try {
+    const ft = String(req.params.fileType || "").toLowerCase();
+    if (!ROADMAP_VALID_FILE_TYPES.includes(ft)) {
+      return res.status(400).json({ success: false, error: "Invalid file type. Use md, txt, docx, or pdf." });
+    }
+    const { promptText } = req.body;
+    if (!promptText || !String(promptText).trim()) {
+      return res.status(400).json({ success: false, error: "Prompt text cannot be empty." });
+    }
+
+    let profile = await RoadmapFormatProfile.findOne({ userId: req.user._id });
+    if (!profile) {
+      profile = await RoadmapFormatProfile.create({ userId: req.user._id });
+    }
+
+    profile.prompts[ft] = {
+      promptText: String(promptText).trim(),
+      updatedAt: new Date()
+    };
+    profile.markModified(`prompts.${ft}`);
+    await profile.save();
+
+    res.json({
+      success: true,
+      message: `Saved custom Roadmap ${ROADMAP_FILE_TYPE_FORMAT_PROMPTS[ft].extension.toUpperCase()} prompt!`,
+      prompts: buildRoadmapFormatPromptResponse(profile)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Reset a specific Roadmap file type's format prompt back to StudyFlow default
+ */
+export const resetRoadmapFormatPrompt = async (req, res, next) => {
+  try {
+    const ft = String(req.params.fileType || "").toLowerCase();
+    if (!ROADMAP_VALID_FILE_TYPES.includes(ft)) {
+      return res.status(400).json({ success: false, error: "Invalid file type. Use md, txt, docx, or pdf." });
+    }
+
+    const profile = await RoadmapFormatProfile.findOne({ userId: req.user._id });
+    if (profile) {
+      profile.prompts[ft] = { promptText: "", updatedAt: null };
+      profile.markModified(`prompts.${ft}`);
+      await profile.save();
+    }
+
+    res.json({
+      success: true,
+      message: `Reset Roadmap ${ROADMAP_FILE_TYPE_FORMAT_PROMPTS[ft].extension.toUpperCase()} prompt to default.`,
+      prompts: buildRoadmapFormatPromptResponse(profile)
+    });
+  } catch (error) {
     next(error);
   }
 };

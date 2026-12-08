@@ -17,7 +17,10 @@ import {
   linkDayResource,
   toggleArchiveChallenge,
   cloneChallenge,
-  deleteChallenge
+  deleteChallenge,
+  getRoadmapFormatPrompts,
+  updateRoadmapFormatPrompt,
+  resetRoadmapFormatPrompt
 } from "../controllers/challengeController.js";
 
 const router = express.Router();
@@ -30,6 +33,11 @@ router.post("/create-prompt", createFromPrompt);
 router.post("/create-file", upload.single("file"), createFromFile);
 router.post("/create-document", createFromDocument);
 router.post("/seed-demo", seedDemoRoadmap);
+
+// Format Prompts Endpoints (registered BEFORE /:id to prevent route collision)
+router.get("/format-prompts", getRoadmapFormatPrompts);
+router.put("/format-prompts/:fileType", updateRoadmapFormatPrompt);
+router.post("/format-prompts/:fileType/reset", resetRoadmapFormatPrompt);
 
 // Management Endpoints
 router.get("/", getChallenges);

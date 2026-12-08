@@ -119,3 +119,27 @@ export const deleteChallenge = async (id) => {
   const response = await API.delete(`/challenges/${id}`);
   return response.data;
 };
+
+/**
+ * Fetch per-file-type (.md, .txt, .docx, .pdf) Roadmap format prompts
+ */
+export const getRoadmapFormatPrompts = async () => {
+  const response = await API.get("/challenges/format-prompts");
+  return response.data;
+};
+
+/**
+ * Save custom Roadmap format prompt for a specific file type
+ */
+export const updateRoadmapFormatPrompt = async (fileType, promptText) => {
+  const response = await API.put(`/challenges/format-prompts/${fileType}`, { promptText });
+  return response.data;
+};
+
+/**
+ * Reset a Roadmap format prompt back to StudyFlow default
+ */
+export const resetRoadmapFormatPrompt = async (fileType) => {
+  const response = await API.post(`/challenges/format-prompts/${fileType}/reset`);
+  return response.data;
+};

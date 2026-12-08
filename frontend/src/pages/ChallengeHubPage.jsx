@@ -13,7 +13,8 @@ import {
   Flame,
   Copy,
   Archive,
-  ArchiveRestore
+  ArchiveRestore,
+  Wand2
 } from "lucide-react";
 import {
   getChallenges,
@@ -23,6 +24,7 @@ import {
   toggleArchiveChallenge
 } from "../services/challengeService";
 import { CreateChallengeModal } from "../components/challenge/CreateChallengeModal";
+import { RoadmapFormatPromptsModal } from "../components/challenge/RoadmapFormatPromptsModal";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
 import {
   Button,
@@ -47,6 +49,7 @@ export const ChallengeHubPage = () => {
   const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [promptsModalOpen, setPromptsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("active"); // "all" | "active" | "completed" | "archived"
   const [seeding, setSeeding] = useState(false);
@@ -171,6 +174,14 @@ export const ChallengeHubPage = () => {
         description="Transform any syllabus, prompt, or Library document into an interactive day-by-day roadmap with task carry-forward, streaks, and linked resources."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Wand2}
+              onClick={() => setPromptsModalOpen(true)}
+            >
+              Format Prompts
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -356,6 +367,11 @@ export const ChallengeHubPage = () => {
           setChallenges((prev) => [newRoadmap, ...prev]);
           navigate(`/challenge/${newRoadmap._id}`);
         }}
+      />
+
+      <RoadmapFormatPromptsModal
+        isOpen={promptsModalOpen}
+        onClose={() => setPromptsModalOpen(false)}
       />
 
       <ConfirmModal
