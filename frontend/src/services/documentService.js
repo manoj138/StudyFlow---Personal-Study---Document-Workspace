@@ -40,3 +40,33 @@ export const getReadingProgress = async (documentId) => {
   const res = await API.get(`/progress/${documentId}`);
   return res.data;
 };
+
+export const getDocumentFormatPresets = async () => {
+  const res = await API.get("/documents/format-presets");
+  return res.data;
+};
+
+export const getFormatPrompts = async () => {
+  const res = await API.get("/documents/format-prompts");
+  return res.data;
+};
+
+export const updateFormatPrompt = async (fileType, promptText) => {
+  const res = await API.put(`/documents/format-prompts/${fileType}`, { promptText });
+  return res.data;
+};
+
+export const resetFormatPrompt = async (fileType) => {
+  const res = await API.post(`/documents/format-prompts/${fileType}/reset`);
+  return res.data;
+};
+
+export const reformatDocument = async (id, payload) => {
+  const res = await API.post(`/documents/${id}/reformat`, payload);
+  return res.data;
+};
+
+export const generateDocumentStudyPack = async (id) => {
+  const res = await API.post(`/documents/${id}/study-pack`);
+  return res.data;
+};

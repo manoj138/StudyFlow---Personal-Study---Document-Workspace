@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getDocumentById, updateReadingProgress } from "../services/documentService";
+import {
+  getDocumentById,
+  updateReadingProgress,
+  getDocumentFormatPresets,
+  reformatDocument,
+  generateDocumentStudyPack
+} from "../services/documentService";
 import { SERVER_BASE_URL } from "../services/api";
+import { useToast } from "../context/ToastContext";
 import {
   getBookmarks,
   createBookmark,
@@ -36,7 +43,12 @@ import {
   ExternalLink,
   Columns,
   Eye,
-  EyeOff
+  EyeOff,
+  Search,
+  Wand2,
+  ChevronUp,
+  ChevronDown,
+  X as XIcon
 } from "lucide-react";
 import {
   Button,
@@ -46,7 +58,9 @@ import {
   SegmentedTabs,
   Modal,
   Drawer,
-  ProgressBar
+  ProgressBar,
+  Select,
+  Textarea
 } from "../components/ui";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
 
@@ -69,6 +83,7 @@ const parseTimestampToSeconds = (ts) => {
 export const ReaderPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const [document, setDocument] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -109,12 +124,45 @@ export const ReaderPage = () => {
   const [showVideoPlayer, setShowVideoPlayer] = useState(true);
   const [videoLayout, setVideoLayout] = useState("stacked"); // "stacked" | "split"
 
+  // In-Document Search State
+  const [docSearchOpen, setDocSearchOpen] = useState(false);
+  const [docSearchQuery, setDocSearchQuery] = useState("");
+  const [docMatchIdx, setDocMatchIdx] = useState(0);
+  const [docMatchCount, setDocMatchCount] = useState(0);
+
+  // Re-Format & Flashcards Modal State
+  const [reformatOpen, setReformatOpen] = useState(false);
+  const [formatPresets, setFormatPresets] = useState([]);
+  const [reformatPreset, setReformatPreset] = useState("preserve_editorial");
+  const [reformatPrompt, setReformatPrompt] = useState("");
+  const [reformatting, setReformatting] = useState(false);
+  const [generatingCards, setGeneratingCards] = useState(false);
+
   const mainCanvasRef = useRef(null);
   const saveTimeoutRef = useRef(null);
 
   useEffect(() => {
     loadDocumentDetails();
+    getDocumentFormatPresets()
+      .then((res) => {
+        if (res?.success) setFormatPresets(res.presets || []);
+      })
+      .catch(() => {});
   }, [id]);
+
+  // Active-tab reading time heartbeat (every 60s while visible)
+  useEffect(() => {
+    if (!id) return;
+    const interval = setInterval(() => {
+      if (typeof window !== "undefined" && window.document.visibilityState === "visible") {
+        updateReadingProgress(id, {
+          currentPage,
+          timeSpentIncrementSeconds: 60
+        }).catch(() => {});
+      }
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [id, currentPage]);
 
   useEffect(() => {
     setInputPageVal(currentPage);
@@ -126,6 +174,8 @@ export const ReaderPage = () => {
       const res = await getDocumentById(id);
       if (res.success) {
         setDocument(res.data);
+        setReformatPreset(res.data.formatPreset || "preserve_editorial");
+        setReformatPrompt(res.data.customFormatPrompt || "");
         if (res.data.progress) {
           const initialPage = res.data.progress.currentPage || 1;
           setCurrentPage(initialPage);
@@ -241,10 +291,64 @@ export const ReaderPage = () => {
       }
     } catch (err) {
       console.error("Failed to start mock interview from document:", err);
-      alert("Could not extract interview questions from this document. Try creating a set in the Interview Hub.");
+      toast.error("Could not extract interview questions from this document. Try creating a set in Interview Hub.");
     } finally {
       setStartingInterview(false);
     }
+  };
+
+  const handleReformatDocument = async () => {
+    try {
+      setReformatting(true);
+      const res = await reformatDocument(id, {
+        formatPreset: reformatPreset,
+        customFormatPrompt: reformatPrompt
+      });
+      if (res?.success && res.data) {
+        setDocument(res.data);
+        setReformatOpen(false);
+        toast.success("Document reformatted cleanly!");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not reformat document.");
+    } finally {
+      setReformatting(false);
+    }
+  };
+
+  const handleGenerateFlashcards = async () => {
+    try {
+      setGeneratingCards(true);
+      const res = await generateDocumentStudyPack(id);
+      if (res?.success) {
+        toast.success(res.message || "Flashcards ready in Revision Center!");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not generate flashcards.");
+    } finally {
+      setGeneratingCards(false);
+    }
+  };
+
+  const jumpToSearchMatch = (direction = 1) => {
+    const q = docSearchQuery.trim().toLowerCase();
+    if (!q || !mainCanvasRef.current) {
+      setDocMatchCount(0);
+      return;
+    }
+    const blocks = Array.from(
+      mainCanvasRef.current.querySelectorAll("h1, h2, h3, h4, p, li, td, blockquote, pre")
+    ).filter((el) => el.textContent?.toLowerCase().includes(q));
+
+    setDocMatchCount(blocks.length);
+    if (blocks.length === 0) return;
+
+    const nextIdx = (docMatchIdx + direction + blocks.length) % blocks.length;
+    setDocMatchIdx(nextIdx);
+    const targetEl = blocks[nextIdx];
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    targetEl.classList.add("ring-2", "ring-indigo-400", "rounded");
+    setTimeout(() => targetEl.classList.remove("ring-2", "ring-indigo-400", "rounded"), 1600);
   };
 
   const handlePageOrScrollChange = (newPage) => {
@@ -395,14 +499,15 @@ export const ReaderPage = () => {
     }
   };
 
-  const handleAddHighlight = async () => {
+  const handleAddHighlight = async (colorOverride) => {
     if (!selectedText) return;
+    const finalColor = colorOverride || selectedHighlightColor;
     try {
       const res = await createHighlight({
         documentId: id,
         pageNumber: currentPage,
         selectedText,
-        color: selectedHighlightColor,
+        color: finalColor,
         noteText: highlightNoteText
       });
       if (res.success) {
@@ -492,7 +597,7 @@ export const ReaderPage = () => {
   ];
 
   return (
-    <div className="h-[calc(100dvh-57px)] bg-[#08090C] bg-luxury-mesh text-zinc-100 flex flex-col overflow-hidden font-sans antialiased">
+    <div className="h-[100dvh] text-zinc-100 flex flex-col overflow-hidden font-sans antialiased">
       {/* Precision Floating Reader Header */}
       <header className="bg-[#0E1015] border-b border-white/[0.08] px-3 sm:px-4 py-2 flex items-center justify-between z-20 shrink-0 gap-2 sm:gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         {/* Left: Back & Document Metadata */}
@@ -579,6 +684,40 @@ export const ReaderPage = () => {
             </div>
           )}
 
+          {mode === "study" && !isYouTubeDoc && (
+            <Button
+              variant={docSearchOpen ? "indigo" : "ghost"}
+              size="sm"
+              icon={Search}
+              onClick={() => setDocSearchOpen((prev) => !prev)}
+              title="Find inside document"
+              className="h-8 w-8 p-0 shrink-0"
+            />
+          )}
+
+          {!isYouTubeDoc && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Wand2}
+              onClick={() => setReformatOpen(true)}
+              title="Re-Format Content Rules"
+            >
+              <span className="hidden xl:inline">Re-Format</span>
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Sparkles}
+            loading={generatingCards}
+            onClick={handleGenerateFlashcards}
+            title="Generate Flashcards for Revision Center"
+          >
+            <span className="hidden xl:inline">Flashcards</span>
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -631,6 +770,38 @@ export const ReaderPage = () => {
           </form>
         </div>
       </header>
+
+      {/* In-Document Search Bar */}
+      {docSearchOpen && mode === "study" && !isYouTubeDoc && (
+        <div className="bg-[#0B0D12] border-b border-white/[0.08] px-3 sm:px-4 py-2 flex items-center gap-2 z-20 shrink-0">
+          <Search size={13} className="text-zinc-400 shrink-0" />
+          <input
+            type="text"
+            value={docSearchQuery}
+            onChange={(e) => {
+              setDocSearchQuery(e.target.value);
+              setDocMatchIdx(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                jumpToSearchMatch(e.shiftKey ? -1 : 1);
+              }
+            }}
+            placeholder="Find keyword or heading inside document..."
+            className="flex-1 bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
+            autoFocus
+          />
+          {docSearchQuery && (
+            <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+              {docMatchCount > 0 ? `${docMatchIdx + 1}/${docMatchCount}` : "Find"}
+            </span>
+          )}
+          <Button variant="ghost" size="sm" icon={ChevronUp} onClick={() => jumpToSearchMatch(-1)} className="h-7 w-7 p-0" />
+          <Button variant="ghost" size="sm" icon={ChevronDown} onClick={() => jumpToSearchMatch(1)} className="h-7 w-7 p-0" />
+          <Button variant="ghost" size="sm" icon={XIcon} onClick={() => setDocSearchOpen(false)} className="h-7 w-7 p-0" />
+        </div>
+      )}
 
       {/* Mobile Secondary Reader Controls Bar */}
       <div className="sm:hidden bg-[#0A0C10] border-b border-white/[0.06] px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0">
@@ -1098,7 +1269,7 @@ export const ReaderPage = () => {
                     type="button"
                     onClick={() => {
                       setSelectedHighlightColor(color);
-                      handleAddHighlight();
+                      handleAddHighlight(color);
                     }}
                     className={`w-5 h-5 rounded-full transition-transform hover:scale-125 ${
                       color === "yellow" ? "bg-amber-400" : color === "green" ? "bg-emerald-400" : color === "blue" ? "bg-sky-400" : "bg-pink-400"
@@ -1110,6 +1281,41 @@ export const ReaderPage = () => {
           )}
         </div>
       </div>
+
+      {/* Re-Format Document Modal */}
+      <Modal
+        isOpen={reformatOpen}
+        onClose={() => setReformatOpen(false)}
+        title="Re-Format Study Document"
+        icon={Wand2}
+        description="Apply locked StudyFlow formatting rules without re-uploading the file"
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setReformatOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="indigo" size="sm" loading={reformatting} onClick={handleReformatDocument}>
+              Apply Format
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Select
+            label="Re-Parse Mode"
+            value={reformatPreset}
+            onChange={(e) => setReformatPreset(e.target.value)}
+            options={[
+              { value: "preserve_editorial", label: "Re-parse Original File (Exact Content)" },
+              { value: "clean_structured", label: "AI Clean & Repair Structure" },
+              { value: "study_flashcards", label: "AI Clean Structure + Generate Flashcards" }
+            ]}
+          />
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            Re-parses the stored document using StudyFlow&apos;s updated DOCX/PDF/MD parser without re-uploading.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 };

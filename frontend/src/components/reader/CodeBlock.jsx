@@ -16,6 +16,11 @@ import {
 export const formatJavaScriptCode = (codeStr) => {
   if (!codeStr || typeof codeStr !== "string") return "";
 
+  // Preserve already-formatted multiline code blocks or template literals intact
+  if (codeStr.includes("\n") || codeStr.includes("${")) {
+    return codeStr.trim();
+  }
+
   let formatted = codeStr
     .replace(/\{/g, " {\n")
     .replace(/\}/g, "\n}\n")

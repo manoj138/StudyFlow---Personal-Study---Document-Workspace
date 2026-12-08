@@ -11,8 +11,9 @@ export const DocumentCard = ({
   onDelete,
   className = ""
 }) => {
-  const completionPercentage = doc.progress?.completionPercentage || 0;
+  const completionPercentage = Math.round(doc.progress?.completionPercentage || 0);
   const isCompleted = completionPercentage >= 95;
+  const status = doc.processingStatus || "ready";
 
   const getFormatBadge = (fileType, filename) => {
     const ext = (fileType || filename?.split(".").pop() || "").toLowerCase();
@@ -45,9 +46,17 @@ export const DocumentCard = ({
             {doc.subjectId?.name || "General"}
           </Badge>
         </div>
-        <Badge variant={badge.variant} size="sm" className="shrink-0">
-          .{badge.label}
-        </Badge>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {status === "processing" && (
+            <Badge variant="warning" size="sm">Processing</Badge>
+          )}
+          {status === "failed" && (
+            <Badge variant="danger" size="sm">Failed</Badge>
+          )}
+          <Badge variant={badge.variant} size="sm">
+            .{badge.label}
+          </Badge>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-3 py-0">

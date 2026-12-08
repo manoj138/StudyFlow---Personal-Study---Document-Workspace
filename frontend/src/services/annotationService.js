@@ -2,7 +2,7 @@ import API from "./api";
 
 // Bookmarks
 export const getBookmarks = async (docId) => {
-  const res = await API.get(`/annotations/bookmarks/${docId}`);
+  const res = await API.get(docId ? `/annotations/bookmarks/${docId}` : "/annotations/bookmarks");
   return res.data;
 };
 
@@ -18,7 +18,7 @@ export const deleteBookmark = async (id) => {
 
 // Highlights
 export const getHighlights = async (docId) => {
-  const res = await API.get(`/annotations/highlights/${docId}`);
+  const res = await API.get(docId ? `/annotations/highlights/${docId}` : "/annotations/highlights");
   return res.data;
 };
 
@@ -39,7 +39,7 @@ export const deleteHighlight = async (id) => {
 
 // Notes
 export const getNotes = async (docId) => {
-  const res = await API.get(`/annotations/notes/${docId}`);
+  const res = await API.get(docId ? `/annotations/notes/${docId}` : "/annotations/notes");
   return res.data;
 };
 

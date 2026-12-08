@@ -283,6 +283,91 @@ export const toggleSubTask = async (req, res, next) => {
 };
 
 /**
+ * Add a custom subtask to a specific day in a roadmap
+ */
+export const addDaySubTask = async (req, res, next) => {
+  try {
+    const { id, dayNumber } = req.params;
+    const { text } = req.body;
+    if (!text || !text.trim()) {
+      return res.status(400).json({ success: false, error: "Task text is required." });
+    }
+
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const day = challenge.days.find((d) => d.dayNumber === parseInt(dayNumber, 10));
+    if (!day) {
+      return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
+    }
+
+    day.subTasks.push({ text: text.trim(), completed: false });
+    challenge.recalculateProgress();
+    await challenge.save();
+
+    res.status(201).json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a subtask from a specific day in a roadmap
+ */
+export const deleteDaySubTask = async (req, res, next) => {
+  try {
+    const { id, dayNumber, taskId } = req.params;
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const day = challenge.days.find((d) => d.dayNumber === parseInt(dayNumber, 10));
+    if (!day) {
+      return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
+    }
+
+    day.subTasks = day.subTasks.filter((t) => t.id !== taskId && t._id?.toString() !== taskId);
+    challenge.recalculateProgress();
+    await challenge.save();
+
+    res.json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Link a Library Document or Interview Set to a specific roadmap day
+ */
+export const linkDayResource = async (req, res, next) => {
+  try {
+    const { id, dayNumber } = req.params;
+    const { linkedDocId, linkedInterviewSetId } = req.body;
+
+    const challenge = await ChallengeRoadmap.findOne({ _id: id, userId: req.user._id });
+    if (!challenge) {
+      return res.status(404).json({ success: false, error: "Roadmap challenge not found." });
+    }
+
+    const day = challenge.days.find((d) => d.dayNumber === parseInt(dayNumber, 10));
+    if (!day) {
+      return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
+    }
+
+    if (linkedDocId !== undefined) day.linkedDocId = linkedDocId || null;
+    if (linkedInterviewSetId !== undefined) day.linkedInterviewSetId = linkedInterviewSetId || null;
+
+    await challenge.save();
+    res.json({ success: true, challenge });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Delete challenge
  */
 export const deleteChallenge = async (req, res, next) => {

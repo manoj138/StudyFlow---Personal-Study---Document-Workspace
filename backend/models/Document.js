@@ -84,6 +84,26 @@ const documentSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    toc: [
+      {
+        title: { type: String, default: "" },
+        pageNumber: { type: Number, default: 1 },
+        level: { type: Number, default: 1 }
+      }
+    ],
+    rawSourceText: {
+      type: String,
+      default: ""
+    },
+    formatPreset: {
+      type: String,
+      enum: ["preserve_editorial", "clean_structured", "study_flashcards", "custom"],
+      default: "preserve_editorial"
+    },
+    customFormatPrompt: {
+      type: String,
+      default: ""
+    },
     extractedText: {
       type: String,
       default: ""

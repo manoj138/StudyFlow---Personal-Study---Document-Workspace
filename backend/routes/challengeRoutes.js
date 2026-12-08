@@ -8,6 +8,9 @@ import {
   getChallenges,
   getChallengeById,
   toggleSubTask,
+  addDaySubTask,
+  deleteDaySubTask,
+  linkDayResource,
   deleteChallenge
 } from "../controllers/challengeController.js";
 
@@ -25,6 +28,9 @@ router.post("/seed-demo", seedDemoRoadmap);
 router.get("/", getChallenges);
 router.get("/:id", getChallengeById);
 router.patch("/:id/task-toggle", toggleSubTask);
+router.post("/:id/days/:dayNumber/tasks", addDaySubTask);
+router.delete("/:id/days/:dayNumber/tasks/:taskId", deleteDaySubTask);
+router.patch("/:id/days/:dayNumber/link", linkDayResource);
 router.delete("/:id", deleteChallenge);
 
 export default router;

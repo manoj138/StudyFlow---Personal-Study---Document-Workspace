@@ -4,7 +4,10 @@ import {
   getDocuments,
   uploadDocument,
   importYouTubeDocument,
-  deleteDocument
+  deleteDocument,
+  getFormatPrompts,
+  updateFormatPrompt,
+  resetFormatPrompt
 } from "../services/documentService";
 import API from "../services/api";
 import {
@@ -19,7 +22,14 @@ import {
   ArrowRight,
   Sparkles,
   CloudUpload,
-  CheckCircle2
+  CheckCircle2,
+  Copy,
+  Check,
+  FolderPlus,
+  Plus,
+  Wand2,
+  RotateCcw,
+  Save
 } from "lucide-react";
 import {
   Button,
@@ -30,14 +40,15 @@ import {
   SearchInput,
   Select,
   Modal,
-  FormField,
   Input,
+  Textarea,
   ProgressBar,
   EmptyState,
   ConfirmModal
 } from "../components/ui";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
 import { VideoCard } from "../components/common/VideoCard";
+import { DocumentCard } from "../components/common/DocumentCard";
 import { useToast } from "../context/ToastContext";
 
 export const LibraryPage = () => {
@@ -51,7 +62,24 @@ export const LibraryPage = () => {
   const [selectedSubject, setSelectedSubject] = useState(urlSubjectId);
   const [viewMode, setViewMode] = useState("grid"); // "grid" or "list"
   const [libraryCategory, setLibraryCategory] = useState("all"); // "all", "documents", "videos"
+  const [readingStatus, setReadingStatus] = useState("all"); // "all", "unread", "in_progress", "completed"
   const [showUploadModal, setShowUploadModal] = useState(false);
+
+  // Per-File-Type Format Prompts Manager State (.md, .txt, .docx, .pdf)
+  const [formatPrompts, setFormatPrompts] = useState({});
+  const [activePromptTab, setActivePromptTab] = useState("md"); // "md" | "txt" | "docx" | "pdf"
+  const [promptDraftText, setPromptDraftText] = useState("");
+  const [showPromptsModal, setShowPromptsModal] = useState(false);
+  const [savingPrompt, setSavingPrompt] = useState(false);
+  const [resettingPrompt, setResettingPrompt] = useState(false);
+  const [copiedPromptType, setCopiedPromptType] = useState("");
+  const [generateFlashcards, setGenerateFlashcards] = useState(false);
+
+  // Track Manager Modal State
+  const [showTrackModal, setShowTrackModal] = useState(false);
+  const [newTrackName, setNewTrackName] = useState("");
+  const [newTrackColor, setNewTrackColor] = useState("#6366F1");
+  const [savingTrack, setSavingTrack] = useState(false);
 
   useEffect(() => {
     if (urlSubjectId) {
@@ -132,7 +160,27 @@ export const LibraryPage = () => {
   };
 
   useEffect(() => {
-    fetchLibraryData();
+    getFormatPrompts()
+      .then((res) => {
+        if (res?.success && res.prompts) {
+          setFormatPrompts(res.prompts);
+          setPromptDraftText(res.prompts[activePromptTab]?.promptText || "");
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (formatPrompts[activePromptTab]) {
+      setPromptDraftText(formatPrompts[activePromptTab].promptText || "");
+    }
+  }, [activePromptTab, formatPrompts]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchLibraryData();
+    }, search ? 280 : 0);
+    return () => clearTimeout(timer);
   }, [search, selectedSubject]);
 
   const fetchLibraryData = async () => {
@@ -167,12 +215,20 @@ export const LibraryPage = () => {
     setIsDragging(false);
   };
 
+  const syncPromptTabFromFile = (selectedFile) => {
+    const ext = selectedFile?.name?.split(".").pop()?.toLowerCase();
+    if (ext && ["md", "txt", "docx", "pdf"].includes(ext)) {
+      setActivePromptTab(ext);
+    }
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const droppedFile = e.dataTransfer.files[0];
       setFile(droppedFile);
+      syncPromptTabFromFile(droppedFile);
       if (!title) {
         const nameWithoutExt = droppedFile.name.replace(/\.[^/.]+$/, "");
         setTitle(nameWithoutExt);
@@ -184,6 +240,7 @@ export const LibraryPage = () => {
     if (e.target.files && e.target.files[0]) {
       const selectedFile = e.target.files[0];
       setFile(selectedFile);
+      syncPromptTabFromFile(selectedFile);
       if (!title) {
         const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, "");
         setTitle(nameWithoutExt);
@@ -214,11 +271,13 @@ export const LibraryPage = () => {
     formData.append("file", file);
     formData.append("title", title || file.name);
     formData.append("subjectId", subjectId);
+    formData.append("generateFlashcards", String(generateFlashcards));
 
     try {
       await uploadDocument(formData);
       clearInterval(progressInterval);
       setUploadProgress(100);
+      toast.success("Document uploaded & parsed cleanly!");
       setTimeout(() => {
         setShowUploadModal(false);
         setFile(null);
@@ -256,6 +315,87 @@ export const LibraryPage = () => {
     }
   };
 
+  const handleCopyFilePrompt = async (ft) => {
+    const text = formatPrompts[ft]?.promptText || "";
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPromptType(ft);
+      toast.success(`Copied .${ft.toUpperCase()} formatting prompt!`);
+      setTimeout(() => setCopiedPromptType(""), 2000);
+    } catch {
+      toast.error("Could not copy prompt.");
+    }
+  };
+
+  const handleSaveFilePrompt = async () => {
+    if (!promptDraftText.trim()) {
+      toast.error("Prompt cannot be empty.");
+      return;
+    }
+    try {
+      setSavingPrompt(true);
+      const res = await updateFormatPrompt(activePromptTab, promptDraftText.trim());
+      if (res?.success && res.prompts) {
+        setFormatPrompts(res.prompts);
+        toast.success(res.message || `Saved .${activePromptTab.toUpperCase()} prompt!`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not save prompt.");
+    } finally {
+      setSavingPrompt(false);
+    }
+  };
+
+  const handleResetFilePrompt = async () => {
+    try {
+      setResettingPrompt(true);
+      const res = await resetFormatPrompt(activePromptTab);
+      if (res?.success && res.prompts) {
+        setFormatPrompts(res.prompts);
+        setPromptDraftText(res.prompts[activePromptTab]?.promptText || "");
+        toast.success(res.message || "Reset to StudyFlow default.");
+      }
+    } catch (err) {
+      toast.error("Could not reset prompt.");
+    } finally {
+      setResettingPrompt(false);
+    }
+  };
+
+  const handleCreateTrack = async (e) => {
+    e.preventDefault();
+    if (!newTrackName.trim()) return;
+    try {
+      setSavingTrack(true);
+      const res = await API.post("/subjects", {
+        name: newTrackName.trim(),
+        color: newTrackColor
+      });
+      if (res.data?.success && res.data.data) {
+        setSubjects((prev) => [res.data.data, ...prev]);
+        setSubjectId(res.data.data._id);
+        setNewTrackName("");
+        toast.success(`Track "${res.data.data.name}" created.`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not create track.");
+    } finally {
+      setSavingTrack(false);
+    }
+  };
+
+  const handleDeleteTrack = async (trackId) => {
+    try {
+      await API.delete(`/subjects/${trackId}`);
+      setSubjects((prev) => prev.filter((s) => s._id !== trackId));
+      if (selectedSubject === trackId) setSelectedSubject("");
+      toast.success("Subject track deleted.");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not delete track.");
+    }
+  };
+
   const getFormatBadge = (filename, fileType) => {
     const type = (fileType || "").toLowerCase();
     if (type === "youtube") return { label: "YOUTUBE", variant: "danger" };
@@ -267,8 +407,12 @@ export const LibraryPage = () => {
   };
 
   const filteredDocs = documents.filter((d) => {
-    if (libraryCategory === "documents") return d.fileType !== "youtube";
-    if (libraryCategory === "videos") return d.fileType === "youtube";
+    if (libraryCategory === "documents" && d.fileType === "youtube") return false;
+    if (libraryCategory === "videos" && d.fileType !== "youtube") return false;
+    const pct = Math.round(d.progress?.completionPercentage || 0);
+    if (readingStatus === "unread" && pct > 0) return false;
+    if (readingStatus === "in_progress" && (pct === 0 || pct >= 95)) return false;
+    if (readingStatus === "completed" && pct < 95) return false;
     return true;
   });
 
@@ -304,6 +448,22 @@ export const LibraryPage = () => {
             <Button
               variant="outline"
               size="sm"
+              icon={Wand2}
+              onClick={() => setShowPromptsModal(true)}
+            >
+              Format Prompts
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={FolderPlus}
+              onClick={() => setShowTrackModal(true)}
+            >
+              Manage Tracks
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               icon={Youtube}
               onClick={handleOpenYouTubeModal}
             >
@@ -336,11 +496,23 @@ export const LibraryPage = () => {
               onChange={(e) => setSearch(e.target.value)}
               onClear={() => setSearch("")}
               placeholder="Search documents by title..."
-              shortcut="/"
             />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex-1 sm:w-36">
+              <Select
+                value={readingStatus}
+                onChange={(e) => setReadingStatus(e.target.value)}
+                options={[
+                  { value: "all", label: "All Progress" },
+                  { value: "unread", label: "Unread (0%)" },
+                  { value: "in_progress", label: "In Progress" },
+                  { value: "completed", label: "Completed" }
+                ]}
+              />
+            </div>
+
             <div className="flex-1 sm:w-44">
               <Select
                 value={selectedSubject}
@@ -408,58 +580,13 @@ export const LibraryPage = () => {
               );
             }
 
-            const completion = Math.round(doc.progress?.completionPercentage || 0);
-            const formatBadge = getFormatBadge(doc.fileName || doc.title || doc.fileType, doc.fileType);
-
             return (
-              <Card
+              <DocumentCard
                 key={doc._id}
-                interactive
-                onClick={() => navigate(`/document/${doc._id}`)}
-                className="space-y-3 flex flex-col justify-between overflow-hidden"
-              >
-                <div className="p-4 space-y-3 min-w-0">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <Badge variant="neutral" size="sm">
-                        {doc.subjectId?.name || "General"}
-                      </Badge>
-                    </div>
-                    <Badge variant={formatBadge.variant} size="sm" className="shrink-0">
-                      .{formatBadge.label}
-                    </Badge>
-                  </div>
-
-                  <h3
-                    className="font-semibold text-zinc-100 text-sm line-clamp-2 leading-snug group-hover:text-white [overflow-wrap:anywhere] break-words"
-                    title={doc.title}
-                  >
-                    {doc.title}
-                  </h3>
-
-                  <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                      <span>Reading Progress</span>
-                      <span className="font-semibold text-zinc-300">{completion}%</span>
-                    </div>
-                    <ProgressBar value={completion} size="xs" variant={completion >= 95 ? "success" : "neutral"} />
-                  </div>
-                </div>
-
-                <div className="px-4 py-2.5 border-t border-zinc-800/80 bg-zinc-950/40 rounded-b-lg flex items-center justify-between text-xs">
-                  <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1">
-                    Read Document <ArrowRight size={12} />
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={Trash2}
-                    onClick={(e) => handleDelete(doc._id, e)}
-                    title="Delete Document"
-                    className="text-zinc-500 hover:text-rose-400 h-7 w-7 p-0"
-                  />
-                </div>
-              </Card>
+                document={doc}
+                onOpen={(docId) => navigate(`/document/${docId}`)}
+                onDelete={(docId) => handleDelete(docId)}
+              />
             );
           })}
         </div>
@@ -603,6 +730,16 @@ export const LibraryPage = () => {
               onChange={(e) => setTitle(e.target.value)}
             />
 
+            <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={generateFlashcards}
+                onChange={(e) => setGenerateFlashcards(e.target.checked)}
+                className="rounded border-zinc-700 bg-[#08090C] text-indigo-500 focus:ring-0"
+              />
+              <span>Also generate Revision Flashcards after upload</span>
+            </label>
+
             {uploading && (
               <div className="space-y-1 pt-1">
                 <ProgressBar
@@ -710,6 +847,162 @@ export const LibraryPage = () => {
         description="Are you sure you want to delete this document and its highlights/notes from your library?"
         confirmLabel="Delete Document"
       />
+
+      {/* Subject Track Manager Modal */}
+      <Modal
+        isOpen={showTrackModal}
+        onClose={() => setShowTrackModal(false)}
+        title="Manage Subject Tracks"
+        icon={FolderPlus}
+        description="Organize your PDFs, notes, and videos by subject"
+      >
+        <div className="space-y-4">
+          <form onSubmit={handleCreateTrack} className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                label="New Track Name"
+                placeholder="e.g. System Design, JavaScript, SQL"
+                value={newTrackName}
+                onChange={(e) => setNewTrackName(e.target.value)}
+              />
+            </div>
+            <input
+              type="color"
+              value={newTrackColor}
+              onChange={(e) => setNewTrackColor(e.target.value)}
+              className="h-9 w-10 rounded bg-[#08090C] border border-white/[0.1] p-1 cursor-pointer"
+              title="Track color"
+            />
+            <Button type="submit" variant="indigo" size="sm" icon={Plus} loading={savingTrack}>
+              Add
+            </Button>
+          </form>
+
+          <div className="space-y-2 max-h-64 overflow-y-auto pt-2 border-t border-white/[0.08]">
+            {subjects.length === 0 ? (
+              <p className="text-xs text-zinc-500 text-center py-4">No subject tracks yet.</p>
+            ) : (
+              subjects.map((s) => (
+                <div
+                  key={s._id}
+                  className="p-2.5 rounded-md bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: s.color || "#6366F1" }}
+                    />
+                    <span className="text-xs font-medium text-zinc-200 truncate">{s.name}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Trash2}
+                    onClick={() => handleDeleteTrack(s._id)}
+                    className="text-zinc-500 hover:text-rose-400 h-7 w-7 p-0"
+                    title="Delete Track"
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Per-File-Type Format Prompts Manager Modal (.MD / .TXT / .DOCX / .PDF) */}
+      <Modal
+        isOpen={showPromptsModal}
+        onClose={() => setShowPromptsModal(false)}
+        title="File-Specific Format Prompts"
+        icon={Wand2}
+        description="Manage & copy exact AI prompts for .md, .txt, .docx, and .pdf so every uploaded file matches StudyFlow's parser."
+        maxWidth="max-w-2xl"
+        footer={
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={RotateCcw}
+              loading={resettingPrompt}
+              onClick={handleResetFilePrompt}
+            >
+              Reset .{activePromptTab.toUpperCase()} Default
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={copiedPromptType === activePromptTab ? Check : Copy}
+                onClick={() => handleCopyFilePrompt(activePromptTab)}
+              >
+                {copiedPromptType === activePromptTab ? "Copied!" : "Copy Prompt"}
+              </Button>
+              <Button
+                type="button"
+                variant="indigo"
+                size="sm"
+                icon={Save}
+                loading={savingPrompt}
+                onClick={handleSaveFilePrompt}
+              >
+                Save .{activePromptTab.toUpperCase()} Prompt
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {/* File Type Tabs */}
+          <div className="grid grid-cols-4 gap-1.5 bg-[#08090C] p-1 rounded-lg border border-white/[0.08]">
+            {["md", "txt", "docx", "pdf"].map((ft) => {
+              const info = formatPrompts[ft];
+              const isSelected = activePromptTab === ft;
+              return (
+                <button
+                  key={ft}
+                  type="button"
+                  onClick={() => setActivePromptTab(ft)}
+                  className={`py-2 px-2 rounded-md text-xs font-mono transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                    isSelected
+                      ? "bg-[#1C202C] text-white font-semibold border border-indigo-500/40"
+                      : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+                  }`}
+                >
+                  <span>.{ft.toUpperCase()}</span>
+                  {info?.isCustomized && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Customized" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* How StudyFlow Parses This File Type */}
+          {formatPrompts[activePromptTab]?.parserRules?.length > 0 && (
+            <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-1.5">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400">
+                How StudyFlow Parses .{activePromptTab.toUpperCase()} Files
+              </div>
+              <ul className="space-y-1 text-[11px] text-zinc-300 list-disc list-inside">
+                {formatPrompts[activePromptTab].parserRules.map((rule, idx) => (
+                  <li key={idx}>{rule}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Editable Prompt Box */}
+          <Textarea
+            label={`${formatPrompts[activePromptTab]?.label || `.${activePromptTab.toUpperCase()}`} AI Authoring Prompt`}
+            rows={12}
+            value={promptDraftText}
+            onChange={(e) => setPromptDraftText(e.target.value)}
+            className="font-mono text-xs leading-relaxed"
+          />
+        </div>
+      </Modal>
     </div>
   );
 };

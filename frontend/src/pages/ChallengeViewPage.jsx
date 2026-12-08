@@ -18,17 +18,31 @@ import {
   Filter,
   CheckSquare,
   Check,
-  Share2
+  Share2,
+  Plus,
+  Trash2,
+  Link2,
+  BookOpen,
+  Mic,
+  Compass
 } from "lucide-react";
 import {
   getChallengeById,
-  toggleSubTask
+  toggleSubTask,
+  addDaySubTask,
+  deleteDaySubTask,
+  linkDayResource
 } from "../services/challengeService";
+import { getDocuments } from "../services/documentService";
+import { getInterviewSets } from "../services/interviewService";
 import { DocumentScannerLoader } from "../components/common/DocumentScannerLoader";
+import { Button, Modal, Select, Badge } from "../components/ui";
+import { useToast } from "../context/ToastContext";
 
 export const ChallengeViewPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const [challenge, setChallenge] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -38,8 +52,26 @@ export const ChallengeViewPage = () => {
   const [selectedPhase, setSelectedPhase] = useState("all");
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Add Task & Resource Link State
+  const [addingDay, setAddingDay] = useState(null);
+  const [newTaskText, setNewTaskText] = useState("");
+  const [linkingDay, setLinkingDay] = useState(null);
+  const [libDocs, setLibDocs] = useState([]);
+  const [intSets, setIntSets] = useState([]);
+  const [linkDocId, setLinkDocId] = useState("");
+  const [linkSetId, setLinkSetId] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
+
   useEffect(() => {
     loadChallenge();
+    Promise.allSettled([getDocuments(), getInterviewSets()]).then(([dRes, iRes]) => {
+      if (dRes.status === "fulfilled" && dRes.value?.success) {
+        setLibDocs(dRes.value.data || []);
+      }
+      if (iRes.status === "fulfilled" && iRes.value?.success) {
+        setIntSets(iRes.value.interviewSets || []);
+      }
+    });
   }, [id]);
 
   const loadChallenge = async () => {
@@ -138,6 +170,80 @@ export const ChallengeViewPage = () => {
     window.print();
   };
 
+  const handleJumpToPendingDay = () => {
+    const firstPending = (challenge?.days || []).find((d) => !d.isDayCompleted);
+    if (!firstPending) {
+      toast.success("All days in this roadmap are completed!");
+      return;
+    }
+    setSelectedPhase("all");
+    setActiveFilter("all");
+    setSearchQuery("");
+    setTimeout(() => {
+      const el = document.getElementById(`roadmap-day-${firstPending.dayNumber}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("ring-2", "ring-indigo-400");
+        setTimeout(() => el.classList.remove("ring-2", "ring-indigo-400"), 1800);
+      }
+    }, 50);
+  };
+
+  const handleAddSubTask = async (dayNumber) => {
+    if (!newTaskText.trim() || !challenge?._id) return;
+    try {
+      const res = await addDaySubTask(challenge._id, dayNumber, newTaskText.trim());
+      if (res?.success && res.challenge) {
+        setChallenge(res.challenge);
+        setNewTaskText("");
+        setAddingDay(null);
+        toast.success(`Added task to Day ${dayNumber}.`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not add task.");
+    }
+  };
+
+  const handleDeleteSubTask = async (e, dayNumber, taskId) => {
+    e.stopPropagation();
+    if (!challenge?._id) return;
+    try {
+      const res = await deleteDaySubTask(challenge._id, dayNumber, taskId);
+      if (res?.success && res.challenge) {
+        setChallenge(res.challenge);
+        toast.success("Task removed.");
+      }
+    } catch (err) {
+      toast.error("Could not delete task.");
+    }
+  };
+
+  const openLinkModal = (day) => {
+    setLinkingDay(day);
+    setLinkDocId(day.linkedDocId || "");
+    setLinkSetId(day.linkedInterviewSetId || "");
+  };
+
+  const handleSaveDayLinks = async () => {
+    if (!linkingDay || !challenge?._id) return;
+    try {
+      setSavingLink(true);
+      const res = await linkDayResource(challenge._id, linkingDay.dayNumber, {
+        linkedDocId: linkDocId || null,
+        linkedInterviewSetId: linkSetId || null
+      });
+      if (res?.success && res.challenge) {
+        setChallenge(res.challenge);
+        setLinkingDay(null);
+        toast.success(`Linked resources saved for Day ${linkingDay.dayNumber}.`);
+      }
+    } catch (err) {
+      toast.error("Could not save resource links.");
+    } finally {
+      setSavingLink(false);
+    }
+  };
+
   // Filtered Days
   const filteredDays = useMemo(() => {
     if (!challenge?.days) return [];
@@ -208,7 +314,17 @@ export const ChallengeViewPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Compass}
+            onClick={handleJumpToPendingDay}
+            title="Jump to Current Pending Day"
+          >
+            <span className="hidden md:inline">Current Day</span>
+          </Button>
+
           {/* Quick Search */}
           <div className="relative flex-1 sm:flex-initial">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
@@ -217,27 +333,29 @@ export const ChallengeViewPage = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter tasks..."
-              className="bg-[#12141C] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 w-full sm:w-48"
+              className="bg-[#12141C] border border-white/[0.08] rounded-md pl-8 pr-3 py-1.5 text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 w-full sm:w-44"
             />
           </div>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Share2}
             onClick={handleShare}
-            className="p-2 rounded-xl bg-[#12141C] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 transition-colors text-xs flex items-center gap-1.5 shrink-0"
             title="Copy Link"
           >
-            <Share2 size={14} />
             <span className="hidden md:inline">{copiedLink ? "Copied!" : "Share"}</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
+            variant="indigo"
+            size="sm"
+            icon={Printer}
             onClick={handlePrint}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all shrink-0"
             title="Print or Save as PDF Poster"
           >
-            <Printer size={14} />
             <span className="hidden xs:inline">Print / PDF</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -376,6 +494,7 @@ export const ChallengeViewPage = () => {
 
             return (
               <div
+                id={`roadmap-day-${day.dayNumber}`}
                 key={day.dayNumber}
                 className={`group relative rounded-xl transition-all duration-200 border flex flex-col justify-between overflow-hidden shadow-md ${
                   isCompleted
@@ -418,29 +537,113 @@ export const ChallengeViewPage = () => {
                         <div
                           key={taskId}
                           onClick={() => handleToggleTask(day.dayNumber, taskId, task.completed)}
-                          className={`flex items-start gap-2 cursor-pointer p-1.5 sm:p-1 rounded-md transition-colors select-none ${
+                          className={`group/task flex items-start justify-between gap-1.5 cursor-pointer p-1.5 sm:p-1 rounded-md transition-colors select-none ${
                             task.completed
                               ? "text-zinc-500 line-through bg-white/[0.01]"
                               : "text-zinc-200 hover:text-white hover:bg-white/[0.04]"
                           }`}
                         >
-                          {/* Custom Checkbox (matches image checkmark) */}
-                          <div
-                            className={`w-4 h-4 rounded mt-0.5 shrink-0 flex items-center justify-center transition-all ${
-                              task.completed
-                                ? "bg-emerald-500 text-black shadow-sm"
-                                : "border border-white/30 bg-black/40 hover:border-indigo-400"
-                            }`}
-                          >
-                            {task.completed && <Check size={11} strokeWidth={3.5} />}
+                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                            {/* Custom Checkbox */}
+                            <div
+                              className={`w-4 h-4 rounded mt-0.5 shrink-0 flex items-center justify-center transition-all ${
+                                task.completed
+                                  ? "bg-emerald-500 text-black shadow-sm"
+                                  : "border border-white/30 bg-black/40 hover:border-indigo-400"
+                              }`}
+                            >
+                              {task.completed && <Check size={11} strokeWidth={3.5} />}
+                            </div>
+
+                            <span className="text-[11.5px] leading-snug break-words">
+                              {task.text}
+                            </span>
                           </div>
 
-                          <span className="text-[11.5px] leading-snug">
-                            {task.text}
-                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSubTask(e, day.dayNumber, taskId)}
+                            className="opacity-0 group-hover/task:opacity-100 text-zinc-600 hover:text-rose-400 p-0.5 shrink-0 print:hidden cursor-pointer"
+                            title="Delete task"
+                          >
+                            <Trash2 size={11} />
+                          </button>
                         </div>
                       );
                     })}
+
+                    {/* Inline Add Sub-Task */}
+                    {addingDay === day.dayNumber ? (
+                      <div className="pt-1 flex items-center gap-1 print:hidden">
+                        <input
+                          type="text"
+                          value={newTaskText}
+                          onChange={(e) => setNewTaskText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleAddSubTask(day.dayNumber);
+                            if (e.key === "Escape") {
+                              setAddingDay(null);
+                              setNewTaskText("");
+                            }
+                          }}
+                          placeholder="New task..."
+                          className="flex-1 min-w-0 px-2 py-1 rounded bg-[#08090C] border border-indigo-500/40 text-[11px] text-zinc-100 focus:outline-none"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddSubTask(day.dayNumber)}
+                          className="px-2 py-1 rounded bg-indigo-600 text-white text-[10px] font-semibold cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="pt-1 flex items-center justify-between gap-2 print:hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingDay(day.dayNumber);
+                            setNewTaskText("");
+                          }}
+                          className="text-[10px] font-mono text-zinc-500 hover:text-indigo-400 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={10} /> Add task
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openLinkModal(day)}
+                          className="text-[10px] font-mono text-zinc-500 hover:text-emerald-400 flex items-center gap-1 cursor-pointer"
+                          title="Link Study Doc or Interview Set"
+                        >
+                          <Link2 size={10} /> Link
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Linked Study / Interview Quick Buttons */}
+                    {(day.linkedDocId || day.linkedInterviewSetId) && (
+                      <div className="flex flex-wrap gap-1 pt-1 print:hidden">
+                        {day.linkedDocId && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/document/${day.linkedDocId}`)}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono hover:bg-emerald-500/25 cursor-pointer"
+                          >
+                            <BookOpen size={10} /> Doc
+                          </button>
+                        )}
+                        {day.linkedInterviewSetId && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/interview/${day.linkedInterviewSetId}`)}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[10px] font-mono hover:bg-indigo-500/25 cursor-pointer"
+                          >
+                            <Mic size={10} /> Mock
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -547,6 +750,46 @@ export const ChallengeViewPage = () => {
           </p>
         </div>
       </div>
+
+      {/* Link Study Document / Interview Set to Day Modal */}
+      <Modal
+        isOpen={!!linkingDay}
+        onClose={() => setLinkingDay(null)}
+        title={linkingDay ? `Link Resources — Day ${linkingDay.dayNumber}` : "Link Resources"}
+        icon={Link2}
+        description="Connect a Library document or Interview Q&A set directly to this roadmap day"
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setLinkingDay(null)}>
+              Cancel
+            </Button>
+            <Button variant="indigo" size="sm" loading={savingLink} onClick={handleSaveDayLinks}>
+              Save Links
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label="Linked Library Document"
+            value={linkDocId}
+            onChange={(e) => setLinkDocId(e.target.value)}
+            options={[
+              { value: "", label: "None" },
+              ...libDocs.map((d) => ({ value: d._id, label: d.title }))
+            ]}
+          />
+          <Select
+            label="Linked Interview Q&A Set"
+            value={linkSetId}
+            onChange={(e) => setLinkSetId(e.target.value)}
+            options={[
+              { value: "", label: "None" },
+              ...intSets.map((s) => ({ value: s._id, label: s.title }))
+            ]}
+          />
+        </div>
+      </Modal>
     </div>
   );
 };

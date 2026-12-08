@@ -61,6 +61,21 @@ export const toggleSubTask = async ({ challengeId, dayNumber, taskId, completed 
   return response.data;
 };
 
+export const addDaySubTask = async (challengeId, dayNumber, text) => {
+  const response = await API.post(`/challenges/${challengeId}/days/${dayNumber}/tasks`, { text });
+  return response.data;
+};
+
+export const deleteDaySubTask = async (challengeId, dayNumber, taskId) => {
+  const response = await API.delete(`/challenges/${challengeId}/days/${dayNumber}/tasks/${taskId}`);
+  return response.data;
+};
+
+export const linkDayResource = async (challengeId, dayNumber, payload) => {
+  const response = await API.patch(`/challenges/${challengeId}/days/${dayNumber}/link`, payload);
+  return response.data;
+};
+
 /**
  * Delete a challenge
  */

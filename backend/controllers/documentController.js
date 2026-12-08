@@ -1,12 +1,19 @@
 import path from "path";
 import fs from "fs";
 import { Document } from "../models/Document.js";
+import { DocumentFormatProfile } from "../models/DocumentFormatProfile.js";
 import { ReadingProgress } from "../models/ReadingProgress.js";
 import { Bookmark } from "../models/Bookmark.js";
 import { Highlight } from "../models/Highlight.js";
 import { Note } from "../models/Note.js";
-import { processUploadedDocument } from "../services/documentProcessorService.js";
+import { processUploadedDocument, generateDocumentStudyPack } from "../services/documentProcessorService.js";
 import { fetchYouTubeMetadata, generateYouTubeAINotes } from "../services/youtubeService.js";
+import {
+  DOCUMENT_FORMAT_PRESETS,
+  CANONICAL_AUTHORING_PROMPT,
+  FILE_TYPE_FORMAT_PROMPTS,
+  VALID_FILE_TYPES
+} from "../data/documentFormatPresets.js";
 
 // @desc    Import YouTube video URL and generate AI notes & timestamps
 // @route   POST /api/documents/import-youtube
@@ -79,22 +86,38 @@ export const uploadDocument = async (req, res, next) => {
       return res.status(400).json({ success: false, error: "Please upload a document file" });
     }
 
-    const { subjectId, title } = req.body;
+    const {
+      subjectId,
+      title,
+      formatPreset = "preserve_editorial",
+      customFormatPrompt = "",
+      generateFlashcards = "false"
+    } = req.body;
     if (!subjectId) {
       return res.status(400).json({ success: false, error: "Subject ID is required" });
     }
 
+    const wantsFlashcards = generateFlashcards === true || generateFlashcards === "true";
+    const validPreset = wantsFlashcards
+      ? "study_flashcards"
+      : ["preserve_editorial", "clean_structured", "study_flashcards", "custom"].includes(formatPreset)
+      ? formatPreset
+      : "preserve_editorial";
+
     const ext = path.extname(req.file.originalname).substring(1).toLowerCase();
     const fileUrl = `/uploads/${req.file.filename}`;
+    const docTitle = title || req.file.originalname;
 
     // Create initial document record with 'processing' status
     const newDoc = await Document.create({
       userId: req.user._id,
       subjectId,
-      title: title || req.file.originalname,
+      title: docTitle,
       fileUrl,
       fileType: ext,
       fileSizeBytes: req.file.size,
+      formatPreset: validPreset,
+      customFormatPrompt: String(customFormatPrompt || "").trim(),
       processingStatus: "processing",
       processingProgress: 30
     });
@@ -108,12 +131,22 @@ export const uploadDocument = async (req, res, next) => {
       completionPercentage: 0
     });
 
-    // Run async text processing
-    const processedData = await processUploadedDocument(req.file.path, ext);
+    // Run text extraction & format-locked normalization
+    const processedData = await processUploadedDocument(req.file.path, ext, {
+      formatPreset: validPreset,
+      customFormatPrompt: String(customFormatPrompt || "").trim(),
+      title: docTitle
+    });
 
+    newDoc.rawSourceText = processedData.rawSourceText || "";
     newDoc.extractedText = processedData.extractedText;
     newDoc.totalPages = processedData.totalPages;
     newDoc.toc = processedData.toc;
+    if (processedData.studyPack) {
+      newDoc.aiSummary = processedData.studyPack.aiSummary || "";
+      newDoc.aiKeyPoints = processedData.studyPack.aiKeyPoints || [];
+      newDoc.aiFlashcards = processedData.studyPack.aiFlashcards || [];
+    }
     newDoc.processingStatus = "ready";
     newDoc.processingProgress = 100;
     await newDoc.save();
@@ -138,7 +171,7 @@ export const uploadDocument = async (req, res, next) => {
 // @access  Private
 export const getDocuments = async (req, res, next) => {
   try {
-    const { subjectId, search, sort } = req.query;
+    const { subjectId, search, sort, includeFlashcards } = req.query;
     const query = { userId: req.user._id };
 
     if (subjectId) {
@@ -153,8 +186,12 @@ export const getDocuments = async (req, res, next) => {
     if (sort === "oldest") sortOption = { createdAt: 1 };
     if (sort === "title") sortOption = { title: 1 };
 
+    const excludeFields = includeFlashcards === "1"
+      ? "-extractedText -rawSourceText -aiChapters"
+      : "-extractedText -rawSourceText -aiFlashcards -aiChapters";
+
     const documents = await Document.find(query)
-      .select("-extractedText -aiFlashcards -aiChapters")
+      .select(excludeFields)
       .populate("subjectId", "name color icon")
       .sort(sortOption);
 
@@ -280,6 +317,212 @@ export const deleteDocument = async (req, res, next) => {
     await Note.deleteMany({ documentId: req.params.id, userId: req.user._id });
 
     res.json({ success: true, data: { id: req.params.id } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get canonical upload format presets & authoring prompt
+// @route   GET /api/documents/format-presets
+// @access  Private
+export const getFormatPresets = async (req, res) => {
+  res.json({
+    success: true,
+    presets: DOCUMENT_FORMAT_PRESETS,
+    authoringPrompt: CANONICAL_AUTHORING_PROMPT
+  });
+};
+
+const buildFormatPromptResponse = (profileDoc) => {
+  const result = {};
+  for (const ft of VALID_FILE_TYPES) {
+    const def = FILE_TYPE_FORMAT_PROMPTS[ft];
+    const saved = profileDoc?.prompts?.[ft];
+    const hasCustom = Boolean(saved?.promptText && saved.promptText.trim());
+    result[ft] = {
+      fileType: ft,
+      label: def.label,
+      extension: def.extension,
+      parserRules: def.parserRules,
+      defaultPrompt: def.defaultPrompt,
+      promptText: hasCustom ? saved.promptText : def.defaultPrompt,
+      isCustomized: hasCustom,
+      updatedAt: saved?.updatedAt || null
+    };
+  }
+  return result;
+};
+
+// @desc    Get user's per-file-type (.md, .txt, .docx, .pdf) format prompts
+// @route   GET /api/documents/format-prompts
+// @access  Private
+export const getFormatPrompts = async (req, res, next) => {
+  try {
+    const profile = await DocumentFormatProfile.findOne({ userId: req.user._id });
+    res.json({
+      success: true,
+      prompts: buildFormatPromptResponse(profile)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Save custom format prompt for a specific file type (md | txt | docx | pdf)
+// @route   PUT /api/documents/format-prompts/:fileType
+// @access  Private
+export const updateFormatPrompt = async (req, res, next) => {
+  try {
+    const ft = String(req.params.fileType || "").toLowerCase();
+    if (!VALID_FILE_TYPES.includes(ft)) {
+      return res.status(400).json({ success: false, error: "Invalid file type. Use md, txt, docx, or pdf." });
+    }
+    const { promptText } = req.body;
+    if (!promptText || !String(promptText).trim()) {
+      return res.status(400).json({ success: false, error: "Prompt text cannot be empty." });
+    }
+
+    let profile = await DocumentFormatProfile.findOne({ userId: req.user._id });
+    if (!profile) {
+      profile = await DocumentFormatProfile.create({ userId: req.user._id });
+    }
+
+    profile.prompts[ft] = {
+      promptText: String(promptText).trim(),
+      updatedAt: new Date()
+    };
+    profile.markModified(`prompts.${ft}`);
+    await profile.save();
+
+    res.json({
+      success: true,
+      message: `Saved custom ${FILE_TYPE_FORMAT_PROMPTS[ft].extension.toUpperCase()} prompt!`,
+      prompts: buildFormatPromptResponse(profile)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Reset a specific file type's format prompt back to StudyFlow default
+// @route   POST /api/documents/format-prompts/:fileType/reset
+// @access  Private
+export const resetFormatPrompt = async (req, res, next) => {
+  try {
+    const ft = String(req.params.fileType || "").toLowerCase();
+    if (!VALID_FILE_TYPES.includes(ft)) {
+      return res.status(400).json({ success: false, error: "Invalid file type. Use md, txt, docx, or pdf." });
+    }
+
+    let profile = await DocumentFormatProfile.findOne({ userId: req.user._id });
+    if (profile) {
+      profile.prompts[ft] = { promptText: "", updatedAt: null };
+      profile.markModified(`prompts.${ft}`);
+      await profile.save();
+    }
+
+    res.json({
+      success: true,
+      message: `Reset ${FILE_TYPE_FORMAT_PROMPTS[ft].extension.toUpperCase()} prompt to StudyFlow default.`,
+      prompts: buildFormatPromptResponse(profile)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Re-format an existing document with a chosen preset / custom prompt
+// @route   POST /api/documents/:id/reformat
+// @access  Private
+export const reformatDocument = async (req, res, next) => {
+  try {
+    const { formatPreset = "preserve_editorial", customFormatPrompt = "" } = req.body;
+    const document = await Document.findOne({ _id: req.params.id, userId: req.user._id }).populate("subjectId", "name color icon");
+    if (!document) {
+      return res.status(404).json({ success: false, error: "Document not found" });
+    }
+    if (document.fileType === "youtube") {
+      return res.status(400).json({ success: false, error: "YouTube notes cannot be reformatted as file uploads." });
+    }
+
+    const validPreset = ["preserve_editorial", "clean_structured", "study_flashcards", "custom"].includes(formatPreset)
+      ? formatPreset
+      : "preserve_editorial";
+
+    const cleanFileRel = (document.fileUrl || "").replace(/^[/\\]+/, "");
+    const fullPath = cleanFileRel ? path.join(process.cwd(), cleanFileRel) : "";
+
+    if (!document.rawSourceText && (!fullPath || !fs.existsSync(fullPath))) {
+      return res.status(400).json({ success: false, error: "Original document file or raw text is unavailable for reformatting." });
+    }
+
+    const processed = await processUploadedDocument(fullPath, document.fileType, {
+      formatPreset: validPreset,
+      customFormatPrompt: String(customFormatPrompt || "").trim(),
+      title: document.title,
+      rawSourceTextOverride: document.rawSourceText || ""
+    });
+
+    if (processed.rawSourceText && !document.rawSourceText) {
+      document.rawSourceText = processed.rawSourceText;
+    }
+    document.formatPreset = validPreset;
+    document.customFormatPrompt = String(customFormatPrompt || "").trim();
+    document.extractedText = processed.extractedText;
+    document.totalPages = processed.totalPages;
+    document.toc = processed.toc;
+    if (processed.studyPack) {
+      document.aiSummary = processed.studyPack.aiSummary || document.aiSummary;
+      document.aiKeyPoints = processed.studyPack.aiKeyPoints || document.aiKeyPoints;
+      document.aiFlashcards = processed.studyPack.aiFlashcards || document.aiFlashcards;
+    }
+    await document.save();
+
+    const progress = await ReadingProgress.findOne({ userId: req.user._id, documentId: document._id });
+
+    res.json({
+      success: true,
+      message: "Document reformatted with locked format rules.",
+      data: { ...document.toObject(), progress }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Generate Summary, Key Points & Flashcards for a document on demand
+// @route   POST /api/documents/:id/study-pack
+// @access  Private
+export const generateStudyPack = async (req, res, next) => {
+  try {
+    const document = await Document.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!document) {
+      return res.status(404).json({ success: false, error: "Document not found" });
+    }
+
+    let sourceText = document.rawSourceText || "";
+    if (!sourceText && document.extractedText) {
+      sourceText = document.extractedText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    }
+    if (!sourceText) {
+      return res.status(400).json({ success: false, error: "Document has no readable content for flashcards." });
+    }
+
+    const pack = await generateDocumentStudyPack(sourceText, document.title);
+    document.aiSummary = pack.aiSummary || document.aiSummary;
+    document.aiKeyPoints = pack.aiKeyPoints || [];
+    document.aiFlashcards = pack.aiFlashcards || [];
+    await document.save();
+
+    res.json({
+      success: true,
+      message: `Generated ${document.aiFlashcards.length} flashcards for "${document.title}".`,
+      data: {
+        aiSummary: document.aiSummary,
+        aiKeyPoints: document.aiKeyPoints,
+        aiFlashcards: document.aiFlashcards
+      }
+    });
   } catch (error) {
     next(error);
   }

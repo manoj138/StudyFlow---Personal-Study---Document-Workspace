@@ -11,20 +11,25 @@ const applyHighlightsToHtml = (htmlContent, highlights = []) => {
     if (!h.selectedText || h.selectedText.trim().length < 2) return;
 
     const trimmedText = h.selectedText.trim();
-
-    const colorClass = `studyflow-mark-${h.color || 'yellow'}`;
+    const colorClass = `studyflow-mark-${h.color || "yellow"}`;
     const noteBadge = h.noteText
-      ? `<span class="inline-flex items-center justify-center ml-1 px-1.5 py-0.5 bg-purple-600 text-white text-[10px] font-bold rounded-md shadow-sm" title="Note: ${h.noteText.replace(/"/g, '&quot;')}">💬 Note</span>`
+      ? `<span class="inline-flex items-center justify-center ml-1 px-1.5 py-0.5 bg-purple-600 text-white text-[10px] font-bold rounded-md shadow-sm" title="Note: ${h.noteText.replace(/"/g, "&quot;")}">Note</span>`
       : "";
 
     const markTag = `<mark class="${colorClass}" data-highlight-id="${h._id}">${trimmedText}${noteBadge}</mark>`;
-    const escaped = trimmedText.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const escaped = trimmedText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     try {
-      const regex = new RegExp(`(?<!<[^>]*)${escaped}(?![^<]*>)`, "gi");
-      result = result.replace(regex, markTag);
-    } catch (e) {
-      result = result.replace(trimmedText, markTag);
+      // Match first occurrence outside of HTML tags & existing <mark> tags
+      const regex = new RegExp(`(?<!<[^>]*)${escaped}(?![^<]*>)`, "i");
+      if (regex.test(result)) {
+        result = result.replace(regex, markTag);
+      }
+    } catch {
+      const idx = result.indexOf(trimmedText);
+      if (idx !== -1) {
+        result = result.slice(0, idx) + markTag + result.slice(idx + trimmedText.length);
+      }
     }
   });
 

@@ -40,6 +40,16 @@ const DayPlanSchema = new mongoose.Schema({
     default: "#3B82F6"
   },
   subTasks: [SubTaskSchema],
+  linkedDocId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Document",
+    default: null
+  },
+  linkedInterviewSetId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "InterviewSet",
+    default: null
+  },
   isDayCompleted: {
     type: Boolean,
     default: false
