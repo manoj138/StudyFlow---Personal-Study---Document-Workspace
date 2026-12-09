@@ -19,6 +19,7 @@ import englishPolisherRoutes from "./routes/englishPolisherRoutes.js";
 import calmCoachRoutes from "./routes/calmCoachRoutes.js";
 import applyKitRoutes from "./routes/applyKitRoutes.js";
 import resumeBuilderRoutes from "./routes/resumeBuilderRoutes.js";
+import warRoomRoutes from "./routes/warRoomRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -98,6 +99,7 @@ app.use("/api/english-polisher", englishPolisherRoutes);
 app.use("/api/calm-coach", calmCoachRoutes);
 app.use("/api/apply-kit", applyKitRoutes);
 app.use("/api/resume-builder", resumeBuilderRoutes);
+app.use("/api/war-room", warRoomRoutes);
 
 // Serve frontend static build files from backend/dist
 const distPath = path.join(__dirname, "dist");

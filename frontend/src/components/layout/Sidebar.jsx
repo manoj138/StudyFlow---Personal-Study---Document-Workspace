@@ -13,7 +13,8 @@ import {
   Zap,
   PanelLeftClose,
   PanelLeftOpen,
-  Search
+  Search,
+  Flame
 } from "lucide-react";
 import { Kbd } from "../ui";
 
@@ -32,6 +33,7 @@ const SIDEBAR_GROUPS = [
       { to: "/self-intro", label: "Self-Intro Studio", icon: FileText, iconClass: "text-emerald-400" },
       { to: "/english-polisher", label: "English Coach", icon: Sparkles, iconClass: "text-cyan-400" },
       { to: "/calm-interview", label: "Calm Coach", icon: Shield, iconClass: "text-rose-400" },
+      { to: "/war-room", label: "War-Room", icon: Flame, iconClass: "text-orange-400" },
       { to: "/resume-builder", label: "ATS Resume", icon: FileText, iconClass: "text-amber-300" }
     ]
   },

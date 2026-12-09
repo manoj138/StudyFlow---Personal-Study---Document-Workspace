@@ -14,7 +14,8 @@ import {
   Briefcase,
   Zap,
   ArrowRight,
-  X
+  X,
+  Flame
 } from "lucide-react";
 import API from "../../services/api";
 import { getInterviewSets } from "../../services/interviewService";
@@ -27,6 +28,7 @@ const QUICK_ROUTES = [
   { label: "Self-Intro Studio", sub: "Resume scripts, teleprompter & JD match", to: "/self-intro", icon: Sparkles, group: "Interview Prep" },
   { label: "English Fluency Coach", sub: "Daily 50 topics & shadowing", to: "/english-polisher", icon: Sparkles, group: "Interview Prep" },
   { label: "Calm Interview Coach", sub: "5s anti-freeze & 3-Q pressure sim", to: "/calm-interview", icon: Shield, group: "Interview Prep" },
+  { label: "Emergency War-Room", sub: "15-min pre-call sheet & JD traps", to: "/war-room", icon: Flame, group: "Interview Prep" },
   { label: "ATS Resume Builder", sub: "1-page role clones & PDF export", to: "/resume-builder", icon: FileText, group: "Interview Prep" },
   { label: "Job Apply Kit & HR Calls", sub: "Quick vault, emails & call scripts", to: "/apply-kit", icon: Briefcase, group: "Career" },
   { label: "Document Library", sub: "PDFs, notes & YouTube study docs", to: "/library", icon: BookOpen, group: "Study" },

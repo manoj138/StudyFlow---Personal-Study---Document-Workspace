@@ -22,6 +22,7 @@ import { EnglishPolisherPage } from "./pages/EnglishPolisherPage";
 import { CalmInterviewPage } from "./pages/CalmInterviewPage";
 import { ApplyKitPage } from "./pages/ApplyKitPage";
 import { ResumeBuilderPage } from "./pages/ResumeBuilderPage";
+import { WarRoomPage } from "./pages/WarRoomPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -188,6 +189,14 @@ const AppShell = () => {
               element={
                 <ProtectedRoute>
                   <ResumeBuilderPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/war-room"
+              element={
+                <ProtectedRoute>
+                  <WarRoomPage />
                 </ProtectedRoute>
               }
             />
