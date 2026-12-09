@@ -22,7 +22,8 @@ import {
   Check,
   Flame,
   PhoneCall,
-  Link2
+  Link2,
+  Play
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "../components/common/Modal";
@@ -43,6 +44,15 @@ import {
   MetricCard,
   PageHeader
 } from "../components/ui";
+
+const formatShortDuration = (sec = 0) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+};
 
 export const DashboardPage = () => {
   const { user } = useAuth();
@@ -106,7 +116,11 @@ export const DashboardPage = () => {
         const docs = docRes.value.data.data || [];
         setDocuments(docs);
         if (docs.length > 0) {
-          const withProgress = docs.filter((d) => d.progress && d.progress.completionPercentage > 0);
+          const withProgress = docs.filter(
+            (d) =>
+              (d.progress?.completionPercentage || 0) > 0 ||
+              (d.progress?.videoLastPositionSeconds || 0) > 10
+          );
           setContinueDoc(withProgress.length > 0 ? withProgress[0] : docs[0]);
         }
       }
@@ -117,7 +131,10 @@ export const DashboardPage = () => {
 
       if (chRes.status === "fulfilled" && chRes.value?.success) {
         const list = chRes.value.challenges || [];
-        const active = list.find((c) => c.status === "active") || list[0] || null;
+        const active =
+          list.find((c) => c.status === "active") ||
+          list.find((c) => c.status !== "archived") ||
+          null;
         setActiveChallenge(active);
       }
 
@@ -183,10 +200,11 @@ export const DashboardPage = () => {
     const daySecs = { Sun: 0, Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0 };
 
     documents.forEach((doc) => {
-      if (doc.progress?.timeSpentSeconds) {
-        const updateDate = new Date(doc.updatedAt || doc.createdAt);
+      const spent = doc.progress?.totalTimeSpentSeconds ?? doc.progress?.timeSpentSeconds ?? 0;
+      if (spent > 0) {
+        const updateDate = new Date(doc.progress?.lastReadAt || doc.updatedAt || doc.createdAt);
         const dayName = days[updateDate.getDay()];
-        daySecs[dayName] += doc.progress.timeSpentSeconds;
+        daySecs[dayName] += spent;
       }
     });
 
@@ -258,7 +276,7 @@ export const DashboardPage = () => {
           value={`${sprintData?.stats?.masteredCount || 0} / ${sprintData?.stats?.totalQuestions || 0}`}
           subtext={`${sprintData?.stats?.dueCount || 0} due for review`}
           icon={Brain}
-          onClick={() => navigate("/revision")}
+          onClick={() => navigate("/interview/sprint?filter=due")}
         />
 
         <MetricCard
@@ -520,9 +538,16 @@ export const DashboardPage = () => {
                 <CardDescription>Live progress from Challenge Tracker</CardDescription>
               </div>
               {activeChallenge && (
-                <Badge variant="accent" size="sm">
-                  {activeChallenge.progressPercent || 0}%
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  {(activeChallenge.currentStreakDays || 0) > 0 && (
+                    <Badge variant="warning" size="sm">
+                      🔥 {activeChallenge.currentStreakDays}d
+                    </Badge>
+                  )}
+                  <Badge variant="accent" size="sm">
+                    {activeChallenge.progressPercent || 0}%
+                  </Badge>
+                </div>
               )}
             </CardHeader>
 
@@ -624,18 +649,26 @@ export const DashboardPage = () => {
               {continueDoc && (
                 <div className="p-3 rounded-lg bg-emerald-500/[0.06] border border-emerald-500/25 space-y-2">
                   <div className="flex items-center justify-between text-[10px] font-mono uppercase text-emerald-400">
-                    <span>Continue Reading</span>
-                    <span>{continueDoc.progress?.completionPercentage || 0}% read</span>
+                    <span>
+                      {continueDoc.fileType === "youtube" ? "Continue Watching" : "Continue Reading"}
+                    </span>
+                    <span>
+                      {continueDoc.fileType === "youtube" && (continueDoc.progress?.videoLastPositionSeconds || 0) > 10
+                        ? `Resume @ ${formatShortDuration(continueDoc.progress.videoLastPositionSeconds)}`
+                        : `${continueDoc.progress?.completionPercentage || 0}% ${
+                            continueDoc.fileType === "youtube" ? "watched" : "read"
+                          }`}
+                    </span>
                   </div>
                   <div className="text-xs font-medium text-white truncate">{continueDoc.title}</div>
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={BookOpen}
+                    icon={continueDoc.fileType === "youtube" ? Play : BookOpen}
                     className="w-full"
                     onClick={() => navigate(`/document/${continueDoc._id}`)}
                   >
-                    Resume Document
+                    {continueDoc.fileType === "youtube" ? "Resume Video" : "Resume Document"}
                   </Button>
                 </div>
               )}
