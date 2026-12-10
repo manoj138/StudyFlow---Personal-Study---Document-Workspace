@@ -1,9 +1,17 @@
 import { ApplyProfile } from "../models/ApplyProfile.js";
 import { SelfIntro } from "../models/SelfIntro.js";
 import {
+  JobApplication,
+  APPLICATION_PLATFORMS,
+  APPLICATION_STATUSES,
+  JOB_TYPES,
+  WORK_MODES
+} from "../models/JobApplication.js";
+import {
   buildCandidateContext,
   getPersonalizedCallScripts,
-  generateApplicationMaterial
+  generateApplicationMaterial,
+  extractSkillsFromJd
 } from "../services/applyKitService.js";
 
 /**
@@ -197,6 +205,235 @@ export const deleteSavedApplyItem = async (req, res, next) => {
     });
   } catch (error) {
     console.error("[Apply Kit Controller - deleteSavedApplyItem]:", error);
+    next(error);
+  }
+};
+
+/**
+ * List logged job applications with search, status/platform filters & stats
+ */
+export const getJobApplications = async (req, res, next) => {
+  try {
+    const { search = "", status = "all", platform = "all", workMode = "all", jobType = "all" } = req.query;
+
+    const allUserApps = await JobApplication.find({ userId: req.user._id })
+      .sort({ appliedDate: -1, createdAt: -1 })
+      .lean();
+
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
+
+    let todayCount = 0;
+    let thisWeekCount = 0;
+    let hrCallCount = 0;
+    let interviewCount = 0;
+    const platformCounts = {};
+
+    for (const app of allUserApps) {
+      const dt = new Date(app.appliedDate || app.createdAt);
+      const appKey = `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
+      if (appKey === todayKey) todayCount++;
+      if (dt >= sevenDaysAgo) thisWeekCount++;
+      if (app.status === "hr_call") hrCallCount++;
+      if (app.status === "interview" || app.status === "assignment") interviewCount++;
+
+      const plat = app.appliedPlatform === "Other" && app.customPlatform
+        ? app.customPlatform
+        : app.appliedPlatform || "Other";
+      platformCounts[plat] = (platformCounts[plat] || 0) + 1;
+    }
+
+    const q = String(search || "").trim().toLowerCase();
+    const filtered = allUserApps.filter((app) => {
+      if (status !== "all" && app.status !== status) return false;
+      if (workMode !== "all" && (app.workMode || "Onsite") !== workMode) return false;
+      if (jobType !== "all" && (app.jobType || "Full-Time") !== jobType) return false;
+      const effectivePlat = app.appliedPlatform === "Other" && app.customPlatform
+        ? app.customPlatform
+        : app.appliedPlatform;
+      if (platform !== "all" && app.appliedPlatform !== platform && effectivePlat !== platform) {
+        return false;
+      }
+      if (q) {
+        const hay = `${app.companyName} ${app.roleTitle} ${app.location} ${app.jobType || ""} ${app.workMode || ""} ${app.experienceRequired} ${effectivePlat} ${app.jobDescriptionRaw} ${(app.detectedSkills || []).join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    res.json({
+      success: true,
+      applications: filtered,
+      platforms: APPLICATION_PLATFORMS,
+      statuses: APPLICATION_STATUSES,
+      jobTypes: JOB_TYPES,
+      workModes: WORK_MODES,
+      stats: {
+        totalApplied: allUserApps.length,
+        todayCount,
+        thisWeekCount,
+        hrCallCount,
+        interviewCount,
+        platformCounts
+      }
+    });
+  } catch (error) {
+    console.error("[Apply Kit Controller - getJobApplications]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Create a new Job Application log with single raw JD paste
+ */
+export const createJobApplication = async (req, res, next) => {
+  try {
+    const {
+      companyName,
+      roleTitle = "Full Stack Developer",
+      location = "",
+      jobType = "Full-Time",
+      workMode = "Onsite",
+      experienceRequired = "",
+      appliedDate,
+      appliedPlatform = "Career Page (Form)",
+      customPlatform = "",
+      applicationLinkOrEmail = "",
+      status = "applied",
+      jobDescriptionRaw = "",
+      notes = ""
+    } = req.body;
+
+    const cleanCompany = String(companyName || "").trim();
+    if (!cleanCompany) {
+      return res.status(400).json({ success: false, error: "Company name is required." });
+    }
+
+    const parsedDate = appliedDate ? new Date(appliedDate) : new Date();
+    const safeDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+    const cleanStatus = APPLICATION_STATUSES.includes(status) ? status : "applied";
+    const cleanJd = String(jobDescriptionRaw || "").trim();
+
+    const priorMatch = await JobApplication.findOne({
+      userId: req.user._id,
+      companyName: { $regex: `^${cleanCompany.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" }
+    })
+      .sort({ appliedDate: -1 })
+      .lean();
+
+    const created = await JobApplication.create({
+      userId: req.user._id,
+      companyName: cleanCompany,
+      roleTitle: String(roleTitle || "Full Stack Developer").trim() || "Full Stack Developer",
+      location: String(location || "").trim(),
+      jobType: JOB_TYPES.includes(jobType) ? jobType : "Full-Time",
+      workMode: WORK_MODES.includes(workMode) ? workMode : "Onsite",
+      experienceRequired: String(experienceRequired || "").trim(),
+      appliedDate: safeDate,
+      appliedPlatform: String(appliedPlatform || "Career Page (Form)").trim(),
+      customPlatform: String(customPlatform || "").trim(),
+      applicationLinkOrEmail: String(applicationLinkOrEmail || "").trim(),
+      status: cleanStatus,
+      jobDescriptionRaw: cleanJd,
+      detectedSkills: extractSkillsFromJd(cleanJd),
+      notes: String(notes || "").trim()
+    });
+
+    res.status(201).json({
+      success: true,
+      message: priorMatch
+        ? `Saved! (Note: you also applied to ${priorMatch.companyName} earlier on ${new Date(priorMatch.appliedDate).toLocaleDateString()}.)`
+        : `Logged application for ${cleanCompany}!`,
+      application: created
+    });
+  } catch (error) {
+    console.error("[Apply Kit Controller - createJobApplication]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Update status, notes, or details of an existing Job Application
+ */
+export const updateJobApplication = async (req, res, next) => {
+  try {
+    const existing = await JobApplication.findOne({
+      _id: req.params.appId,
+      userId: req.user._id
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, error: "Job application not found." });
+    }
+
+    const {
+      companyName,
+      roleTitle,
+      location,
+      jobType,
+      workMode,
+      experienceRequired,
+      appliedDate,
+      appliedPlatform,
+      customPlatform,
+      applicationLinkOrEmail,
+      status,
+      jobDescriptionRaw,
+      notes
+    } = req.body;
+
+    if (companyName !== undefined && String(companyName).trim()) {
+      existing.companyName = String(companyName).trim();
+    }
+    if (roleTitle !== undefined) existing.roleTitle = String(roleTitle || "").trim() || "Full Stack Developer";
+    if (location !== undefined) existing.location = String(location || "").trim();
+    if (jobType !== undefined && JOB_TYPES.includes(jobType)) existing.jobType = jobType;
+    if (workMode !== undefined && WORK_MODES.includes(workMode)) existing.workMode = workMode;
+    if (experienceRequired !== undefined) existing.experienceRequired = String(experienceRequired || "").trim();
+    if (appliedDate !== undefined) {
+      const parsed = new Date(appliedDate);
+      if (!Number.isNaN(parsed.getTime())) existing.appliedDate = parsed;
+    }
+    if (appliedPlatform !== undefined) existing.appliedPlatform = String(appliedPlatform || "Career Page (Form)").trim();
+    if (customPlatform !== undefined) existing.customPlatform = String(customPlatform || "").trim();
+    if (applicationLinkOrEmail !== undefined) existing.applicationLinkOrEmail = String(applicationLinkOrEmail || "").trim();
+    if (status !== undefined && APPLICATION_STATUSES.includes(status)) existing.status = status;
+    if (notes !== undefined) existing.notes = String(notes || "").trim();
+
+    if (jobDescriptionRaw !== undefined) {
+      const cleanJd = String(jobDescriptionRaw || "").trim();
+      existing.jobDescriptionRaw = cleanJd;
+      existing.detectedSkills = extractSkillsFromJd(cleanJd);
+    }
+
+    await existing.save();
+
+    res.json({
+      success: true,
+      message: "Application updated!",
+      application: existing
+    });
+  } catch (error) {
+    console.error("[Apply Kit Controller - updateJobApplication]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Delete a logged Job Application
+ */
+export const deleteJobApplication = async (req, res, next) => {
+  try {
+    const deleted = await JobApplication.findOneAndDelete({
+      _id: req.params.appId,
+      userId: req.user._id
+    });
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: "Job application not found." });
+    }
+    res.json({ success: true, message: "Application deleted.", id: req.params.appId });
+  } catch (error) {
+    console.error("[Apply Kit Controller - deleteJobApplication]:", error);
     next(error);
   }
 };

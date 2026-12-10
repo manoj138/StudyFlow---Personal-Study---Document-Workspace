@@ -19,7 +19,8 @@ import {
   Briefcase,
   Zap,
   Terminal,
-  Code2
+  Code2,
+  ClipboardList
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -456,6 +457,22 @@ export const Navbar = ({ onOpenCommandPalette }) => {
                 </Link>
               );
             })}
+
+            <Link
+              to="/apply-kit?tab=tracker"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                `${location.pathname}${location.search}` === "/apply-kit?tab=tracker"
+                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <ClipboardList size={13} className="text-emerald-400" />
+                <span>Job Tracker (Log Applied Jobs)</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
 
             <Link
               to="/apply-kit"

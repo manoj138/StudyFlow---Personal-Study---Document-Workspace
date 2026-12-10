@@ -16,7 +16,8 @@ import {
   Search,
   Flame,
   Terminal,
-  Code2
+  Code2,
+  ClipboardList
 } from "lucide-react";
 import { Kbd } from "../ui";
 
@@ -57,7 +58,8 @@ const SIDEBAR_GROUPS = [
   {
     title: "Career",
     items: [
-      { to: "/apply-kit", label: "Apply Kit", icon: Briefcase, iconClass: "text-sky-400" }
+      { to: "/apply-kit?tab=tracker", label: "Job Tracker", icon: ClipboardList, iconClass: "text-emerald-400" },
+      { to: "/apply-kit", label: "Apply Kit", icon: Briefcase, iconClass: "text-sky-400", excludeSearch: "tab=tracker" }
     ]
   }
 ];

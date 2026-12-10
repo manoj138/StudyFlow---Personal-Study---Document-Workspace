@@ -4,7 +4,11 @@ import {
   getApplyKitData,
   updateApplyVault,
   generateApplyOutput,
-  deleteSavedApplyItem
+  deleteSavedApplyItem,
+  getJobApplications,
+  createJobApplication,
+  updateJobApplication,
+  deleteJobApplication
 } from "../controllers/applyKitController.js";
 
 const router = express.Router();
@@ -15,5 +19,10 @@ router.get("/", getApplyKitData);
 router.put("/vault", updateApplyVault);
 router.post("/generate", generateApplyOutput);
 router.delete("/saved/:itemId", deleteSavedApplyItem);
+
+router.get("/applications", getJobApplications);
+router.post("/applications", createJobApplication);
+router.patch("/applications/:appId", updateJobApplication);
+router.delete("/applications/:appId", deleteJobApplication);
 
 export default router;

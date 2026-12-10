@@ -3,6 +3,48 @@ import { INCOMING_HR_CALL_STEPS, OUTGOING_CALL_SCRIPTS } from "../data/hrCallScr
 
 export { INCOMING_HR_CALL_STEPS, OUTGOING_CALL_SCRIPTS };
 
+const SKILL_PATTERNS = [
+  { label: "JavaScript", re: /\b(?:javascript|es6|js)\b/i },
+  { label: "TypeScript", re: /\b(?:typescript|ts)\b/i },
+  { label: "React", re: /\breact(?:\.js|js)?\b/i },
+  { label: "Next.js", re: /\bnext(?:\.js|js)\b/i },
+  { label: "Node.js", re: /\bnode(?:\.js|js)?\b/i },
+  { label: "Express.js", re: /\bexpress(?:\.js|js)?\b/i },
+  { label: "MongoDB", re: /\bmongo(?:db)?\b/i },
+  { label: "Mongoose", re: /\bmongoose\b/i },
+  { label: "REST API", re: /\brest(?:ful)?\s*apis?\b/i },
+  { label: "GraphQL", re: /\bgraphql\b/i },
+  { label: "Redux", re: /\bredux\b/i },
+  { label: "Tailwind CSS", re: /\btailwind(?:\s*css)?\b/i },
+  { label: "HTML/CSS", re: /\b(?:html5?|css3?)\b/i },
+  { label: "SQL / MySQL", re: /\b(?:mysql|sql)\b/i },
+  { label: "PostgreSQL", re: /\bpostgres(?:ql)?\b/i },
+  { label: "Redis", re: /\bredis\b/i },
+  { label: "Docker", re: /\bdocker\b/i },
+  { label: "AWS", re: /\baws\b/i },
+  { label: "Git", re: /\bgit(?:hub|lab)?\b/i },
+  { label: "JWT / Auth", re: /\b(?:jwt|oauth2?|authentication)\b/i },
+  { label: "Python", re: /\bpython\b/i },
+  { label: "Java", re: /\bjava\b/i },
+  { label: "CI/CD", re: /\bci\s*\/\s*cd\b/i },
+  { label: "Socket.IO", re: /\bsocket\.?io|websockets?\b/i }
+];
+
+/**
+ * Extract recognized technical skills deterministically from a raw pasted Job Description
+ */
+export const extractSkillsFromJd = (rawText = "") => {
+  const text = String(rawText || "");
+  if (!text.trim()) return [];
+  const found = [];
+  for (const item of SKILL_PATTERNS) {
+    if (item.re.test(text)) {
+      found.push(item.label);
+    }
+  }
+  return found.slice(0, 15);
+};
+
 /**
  * Merge ApplyProfile Vault fields with Resume SelfIntro extractedProfile & Auth user defaults
  */

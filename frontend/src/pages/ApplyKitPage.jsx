@@ -19,13 +19,25 @@ import {
   FileText,
   Send,
   Link2,
-  CheckCircle2
+  CheckCircle2,
+  ClipboardList,
+  Plus,
+  MapPin,
+  Calendar,
+  Clock,
+  Eye,
+  AlertTriangle,
+  Globe
 } from "lucide-react";
 import {
   getApplyKitData,
   updateApplyVault,
   generateApplyMaterial,
-  deleteSavedApplyItem
+  deleteSavedApplyItem,
+  getJobApplications,
+  createJobApplication,
+  updateJobApplication,
+  deleteJobApplication
 } from "../services/applyKitService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
@@ -37,11 +49,62 @@ import {
   CardDescription,
   CardContent,
   Badge,
+  MetricCard,
   PageHeader,
-  SegmentedTabs
+  SegmentedTabs,
+  SearchInput,
+  Select,
+  Input,
+  Textarea,
+  Modal,
+  EmptyState,
+  ConfirmModal
 } from "../components/ui";
 
+const PLATFORM_OPTIONS = [
+  "Career Page (Form)",
+  "Career Page → Gmail",
+  "Naukri.com",
+  "LinkedIn",
+  "Indeed",
+  "Glassdoor",
+  "Wellfound / Internshala",
+  "Referral / Direct HR",
+  "Other"
+];
+
+const JOB_TYPE_OPTIONS = [
+  "Full-Time",
+  "Part-Time",
+  "Internship",
+  "Contract / Freelance"
+];
+
+const WORK_MODE_OPTIONS = [
+  "Onsite",
+  "Remote (WFH)",
+  "Hybrid"
+];
+
+const STATUS_META = {
+  applied: { label: "Applied", variant: "neutral" },
+  hr_call: { label: "HR Call", variant: "warning" },
+  assignment: { label: "Assignment", variant: "accent" },
+  interview: { label: "Interview", variant: "accent" },
+  offer: { label: "Offer", variant: "success" },
+  rejected: { label: "Rejected", variant: "danger" }
+};
+
+const getTodayInputDate = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 const APPLY_TABS = [
+  { id: "tracker", label: "Job Tracker", icon: ClipboardList },
   { id: "vault", label: "Quick Apply Vault", icon: Link2 },
   { id: "writer", label: "Form Q&A, Cover Letter & Email", icon: Sparkles },
   { id: "incoming", label: "Incoming HR Call", icon: PhoneIncoming },
@@ -85,6 +148,36 @@ export const ApplyKitPage = () => {
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+
+  // Job Tracker State
+  const [applications, setApplications] = useState([]);
+  const [trackerStats, setTrackerStats] = useState(null);
+  const [trackerSearch, setTrackerSearch] = useState("");
+  const [trackerStatusFilter, setTrackerStatusFilter] = useState("all");
+  const [trackerPlatformFilter, setTrackerPlatformFilter] = useState("all");
+  const [trackerWorkModeFilter, setTrackerWorkModeFilter] = useState("all");
+  const [showAppModal, setShowAppModal] = useState(false);
+  const [editingAppId, setEditingAppId] = useState(null);
+  const [savingApp, setSavingApp] = useState(false);
+  const [viewingApp, setViewingApp] = useState(null);
+  const [deleteAppTarget, setDeleteAppTarget] = useState(null);
+  const [deletingApp, setDeletingApp] = useState(false);
+
+  const [appForm, setAppForm] = useState({
+    companyName: "",
+    roleTitle: "Full Stack Developer",
+    location: "",
+    jobType: "Full-Time",
+    workMode: "Onsite",
+    experienceRequired: "",
+    appliedDate: getTodayInputDate(),
+    appliedPlatform: "Career Page (Form)",
+    customPlatform: "",
+    applicationLinkOrEmail: "",
+    status: "applied",
+    jobDescriptionRaw: "",
+    notes: ""
+  });
 
   // Vault State
   const [vault, setVault] = useState({});
@@ -134,7 +227,7 @@ export const ApplyKitPage = () => {
     const paramJd = searchParams.get("jd");
     const paramType = searchParams.get("type");
 
-    if (paramTab && ["vault", "writer", "incoming", "outgoing"].includes(paramTab)) {
+    if (paramTab && ["tracker", "vault", "writer", "incoming", "outgoing"].includes(paramTab)) {
       setActiveTab(paramTab);
     }
     if (paramCompany) setCompanyName(paramCompany);
@@ -161,8 +254,13 @@ export const ApplyKitPage = () => {
   const loadApplyKit = async () => {
     try {
       setLoading(true);
-      const res = await getApplyKitData();
-      if (res?.success) {
+      const [kitRes, appsRes] = await Promise.allSettled([
+        getApplyKitData(),
+        getJobApplications()
+      ]);
+
+      if (kitRes.status === "fulfilled" && kitRes.value?.success) {
+        const res = kitRes.value;
         setVault(res.vault || {});
         setSavedItems(res.savedItems || []);
         setHasResumeProfile(!!res.hasResumeProfile);
@@ -173,12 +271,141 @@ export const ApplyKitPage = () => {
           setLatestOutput(res.savedItems[0]);
         }
       }
+
+      if (appsRes.status === "fulfilled" && appsRes.value?.success) {
+        setApplications(appsRes.value.applications || []);
+        setTrackerStats(appsRes.value.stats || null);
+      }
     } catch (err) {
       console.error("Failed to load Apply Kit:", err);
       setErrorMsg("Could not load Apply Kit data. Please refresh.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const refreshApplications = async () => {
+    try {
+      const res = await getJobApplications();
+      if (res?.success) {
+        setApplications(res.applications || []);
+        setTrackerStats(res.stats || null);
+      }
+    } catch (err) {
+      console.error("Failed to refresh job applications:", err);
+    }
+  };
+
+  const openNewApplicationModal = () => {
+    setEditingAppId(null);
+    setAppForm({
+      companyName: "",
+      roleTitle: "Full Stack Developer",
+      location: "",
+      jobType: "Full-Time",
+      workMode: "Onsite",
+      experienceRequired: "",
+      appliedDate: getTodayInputDate(),
+      appliedPlatform: "Career Page (Form)",
+      customPlatform: "",
+      applicationLinkOrEmail: "",
+      status: "applied",
+      jobDescriptionRaw: "",
+      notes: ""
+    });
+    setShowAppModal(true);
+  };
+
+  const openEditApplicationModal = (app) => {
+    const dt = app.appliedDate ? new Date(app.appliedDate) : new Date();
+    const dateStr = Number.isNaN(dt.getTime()) ? getTodayInputDate() : dt.toISOString().slice(0, 10);
+    setEditingAppId(app._id);
+    setAppForm({
+      companyName: app.companyName || "",
+      roleTitle: app.roleTitle || "Full Stack Developer",
+      location: app.location || "",
+      jobType: app.jobType || "Full-Time",
+      workMode: app.workMode || "Onsite",
+      experienceRequired: app.experienceRequired || "",
+      appliedDate: dateStr,
+      appliedPlatform: app.appliedPlatform || "Career Page (Form)",
+      customPlatform: app.customPlatform || "",
+      applicationLinkOrEmail: app.applicationLinkOrEmail || "",
+      status: app.status || "applied",
+      jobDescriptionRaw: app.jobDescriptionRaw || "",
+      notes: app.notes || ""
+    });
+    setShowAppModal(true);
+  };
+
+  const handleSaveApplication = async (e) => {
+    e.preventDefault();
+    if (!appForm.companyName.trim()) {
+      setErrorMsg("Please enter the Company Name.");
+      return;
+    }
+
+    try {
+      setSavingApp(true);
+      setErrorMsg("");
+      if (editingAppId) {
+        const res = await updateJobApplication(editingAppId, appForm);
+        if (res?.success) {
+          flashStatus(res.message || "Application updated!");
+          setShowAppModal(false);
+          await refreshApplications();
+        }
+      } else {
+        const res = await createJobApplication(appForm);
+        if (res?.success) {
+          flashStatus(res.message || "Application logged!");
+          setShowAppModal(false);
+          await refreshApplications();
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.error || "Could not save job application.");
+    } finally {
+      setSavingApp(false);
+    }
+  };
+
+  const handleQuickStatusChange = async (appId, newStatus) => {
+    try {
+      const res = await updateJobApplication(appId, { status: newStatus });
+      if (res?.success && res.application) {
+        setApplications((prev) => prev.map((a) => (a._id === appId ? res.application : a)));
+        if (viewingApp?._id === appId) setViewingApp(res.application);
+        refreshApplications();
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.error || "Could not update status.");
+    }
+  };
+
+  const confirmDeleteApplication = async () => {
+    if (!deleteAppTarget) return;
+    try {
+      setDeletingApp(true);
+      await deleteJobApplication(deleteAppTarget._id);
+      if (viewingApp?._id === deleteAppTarget._id) setViewingApp(null);
+      setDeleteAppTarget(null);
+      flashStatus("Application removed from tracker.");
+      await refreshApplications();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.error || "Could not delete application.");
+    } finally {
+      setDeletingApp(false);
+    }
+  };
+
+  const handleUseAppInWriter = (app, targetType = "hr_email") => {
+    setCompanyName(app.companyName || "");
+    setRoleTitle(app.roleTitle || "Full Stack Developer");
+    setJobDescription(app.jobDescriptionRaw || "");
+    setGenType(targetType);
+    setViewingApp(null);
+    setActiveTab("writer");
   };
 
   const handleCopy = (key, text) => {
@@ -338,7 +565,9 @@ export const ApplyKitPage = () => {
 
       <div className="overflow-x-auto pb-1">
         <SegmentedTabs
-          tabs={APPLY_TABS}
+          tabs={APPLY_TABS.map((t) =>
+            t.id === "tracker" ? { ...t, count: applications.length } : t
+          )}
           activeTab={activeTab}
           onChange={(nextTab) => {
             speechEngine.stop();
@@ -348,6 +577,346 @@ export const ApplyKitPage = () => {
           }}
         />
       </div>
+
+      {/* =====================================================================
+          TAB 0: JOB APPLICATION TRACKER (SINGLE RAW JD PASTE + PLATFORMS)
+         ===================================================================== */}
+      {activeTab === "tracker" && (
+        <div className="space-y-5">
+          {/* Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <MetricCard
+              label="Total Applied"
+              value={trackerStats?.totalApplied || applications.length}
+              subtext={`${trackerStats?.thisWeekCount || 0} in last 7 days`}
+              icon={Briefcase}
+            />
+            <MetricCard
+              label="Applied Today"
+              value={trackerStats?.todayCount || 0}
+              subtext="Daily job application log"
+              icon={Calendar}
+            />
+            <MetricCard
+              label="HR Calls"
+              value={trackerStats?.hrCallCount || 0}
+              subtext="Callbacks & screenings"
+              icon={PhoneIncoming}
+            />
+            <MetricCard
+              label="Interviews / Tasks"
+              value={trackerStats?.interviewCount || 0}
+              subtext="Active rounds"
+              icon={CheckCircle2}
+            />
+          </div>
+
+          {/* Platform Breakdown Strip */}
+          {trackerStats?.platformCounts && Object.keys(trackerStats.platformCounts).length > 0 && (
+            <Card className="bg-[#0E1015]">
+              <CardContent className="py-3 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mr-1">
+                  Applied Via:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTrackerPlatformFilter("all")}
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono border transition-colors cursor-pointer ${
+                    trackerPlatformFilter === "all"
+                      ? "bg-indigo-600/20 border-indigo-500/40 text-indigo-300"
+                      : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  All ({applications.length})
+                </button>
+                {Object.entries(trackerStats.platformCounts).map(([plat, count]) => (
+                  <button
+                    key={plat}
+                    type="button"
+                    onClick={() =>
+                      setTrackerPlatformFilter(trackerPlatformFilter === plat ? "all" : plat)
+                    }
+                    className={`px-2.5 py-1 rounded-md text-xs font-mono border transition-colors cursor-pointer ${
+                      trackerPlatformFilter === plat
+                        ? "bg-indigo-600/20 border-indigo-500/40 text-indigo-300"
+                        : "bg-[#08090C] border-white/[0.08] text-zinc-300 hover:border-white/[0.2]"
+                    }`}
+                  >
+                    {plat}: {count}
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Command & Filter Bar */}
+          <div className="bg-[#0E1015] p-3 rounded-lg border border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <div className="w-full sm:w-72">
+                <SearchInput
+                  value={trackerSearch}
+                  onChange={(e) => setTrackerSearch(e.target.value)}
+                  onClear={() => setTrackerSearch("")}
+                  placeholder="Search company, role, skill or JD..."
+                />
+              </div>
+
+              <div className="w-full sm:w-44">
+                <Select
+                  value={trackerPlatformFilter}
+                  onChange={(e) => setTrackerPlatformFilter(e.target.value)}
+                  options={[
+                    { value: "all", label: "All Platforms / Ways" },
+                    ...PLATFORM_OPTIONS.map((p) => ({ value: p, label: p }))
+                  ]}
+                />
+              </div>
+
+              <div className="w-full sm:w-40">
+                <Select
+                  value={trackerWorkModeFilter}
+                  onChange={(e) => setTrackerWorkModeFilter(e.target.value)}
+                  options={[
+                    { value: "all", label: "All Work Modes" },
+                    ...WORK_MODE_OPTIONS.map((w) => ({ value: w, label: w }))
+                  ]}
+                />
+              </div>
+
+              <div className="w-full sm:w-36">
+                <Select
+                  value={trackerStatusFilter}
+                  onChange={(e) => setTrackerStatusFilter(e.target.value)}
+                  options={[
+                    { value: "all", label: "All Statuses" },
+                    { value: "applied", label: "Applied" },
+                    { value: "hr_call", label: "HR Call" },
+                    { value: "assignment", label: "Assignment" },
+                    { value: "interview", label: "Interview" },
+                    { value: "offer", label: "Offer" },
+                    { value: "rejected", label: "Rejected" }
+                  ]}
+                />
+              </div>
+            </div>
+
+            <Button variant="indigo" size="sm" icon={Plus} onClick={openNewApplicationModal}>
+              Log Job Application
+            </Button>
+          </div>
+
+          {/* Applications List */}
+          {(() => {
+            const q = trackerSearch.trim().toLowerCase();
+            const filteredApps = applications.filter((app) => {
+              if (trackerStatusFilter !== "all" && app.status !== trackerStatusFilter) return false;
+              if (trackerWorkModeFilter !== "all" && (app.workMode || "Onsite") !== trackerWorkModeFilter) {
+                return false;
+              }
+              const effectivePlat =
+                app.appliedPlatform === "Other" && app.customPlatform
+                  ? app.customPlatform
+                  : app.appliedPlatform;
+              if (
+                trackerPlatformFilter !== "all" &&
+                app.appliedPlatform !== trackerPlatformFilter &&
+                effectivePlat !== trackerPlatformFilter
+              ) {
+                return false;
+              }
+              if (q) {
+                const hay = `${app.companyName} ${app.roleTitle} ${app.location} ${app.jobType || ""} ${app.workMode || ""} ${app.experienceRequired} ${effectivePlat} ${app.jobDescriptionRaw} ${(app.detectedSkills || []).join(" ")}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            });
+
+            if (filteredApps.length === 0) {
+              return (
+                <EmptyState
+                  icon={ClipboardList}
+                  title={applications.length === 0 ? "No job applications logged yet" : "No applications match your filter"}
+                  description={
+                    applications.length === 0
+                      ? "Save every job you apply to (Career Page, Gmail, Naukri, Indeed, Glassdoor) with 1-click raw Job Description paste."
+                      : "Try clearing search or platform filters."
+                  }
+                  actionLabel={applications.length === 0 ? "Log First Application" : "Clear Filters"}
+                  actionIcon={Plus}
+                  onAction={() => {
+                    if (applications.length === 0) {
+                      openNewApplicationModal();
+                    } else {
+                      setTrackerSearch("");
+                      setTrackerPlatformFilter("all");
+                      setTrackerWorkModeFilter("all");
+                      setTrackerStatusFilter("all");
+                    }
+                  }}
+                />
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredApps.map((app) => {
+                  const statusInfo = STATUS_META[app.status] || STATUS_META.applied;
+                  const viaLabel =
+                    app.appliedPlatform === "Other" && app.customPlatform
+                      ? app.customPlatform
+                      : app.appliedPlatform;
+                  const formattedDate = app.appliedDate
+                    ? new Date(app.appliedDate).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric"
+                      })
+                    : "";
+
+                  return (
+                    <Card key={app._id} className="p-4 flex flex-col justify-between gap-3 bg-[#0E1015]">
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                                {app.companyName}
+                              </h3>
+                              <Badge variant="accent" size="sm">
+                                {viaLabel}
+                              </Badge>
+                              {app.workMode && (
+                                <Badge
+                                  variant={app.workMode === "Remote (WFH)" ? "success" : app.workMode === "Hybrid" ? "warning" : "neutral"}
+                                  size="sm"
+                                >
+                                  {app.workMode}
+                                </Badge>
+                              )}
+                              {app.jobType && (
+                                <Badge variant="outline" size="sm">
+                                  {app.jobType}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs font-medium text-indigo-300 mt-0.5 truncate">
+                              {app.roleTitle}
+                            </p>
+                          </div>
+
+                          <select
+                            value={app.status}
+                            onChange={(e) => handleQuickStatusChange(app._id, e.target.value)}
+                            className="bg-[#08090C] border border-white/[0.12] rounded px-2 py-1 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer shrink-0"
+                            title="Update application status"
+                          >
+                            <option value="applied">Applied</option>
+                            <option value="hr_call">HR Call</option>
+                            <option value="assignment">Assignment</option>
+                            <option value="interview">Interview</option>
+                            <option value="offer">Offer</option>
+                            <option value="rejected">Rejected</option>
+                          </select>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-zinc-400">
+                          {app.location && (
+                            <span className="flex items-center gap-1">
+                              <MapPin size={11} className="text-zinc-500" />
+                              {app.location}
+                            </span>
+                          )}
+                          {app.experienceRequired && (
+                            <span className="flex items-center gap-1">
+                              <Clock size={11} className="text-zinc-500" />
+                              Exp: {app.experienceRequired}
+                            </span>
+                          )}
+                          {formattedDate && (
+                            <span className="flex items-center gap-1">
+                              <Calendar size={11} className="text-zinc-500" />
+                              {formattedDate}
+                            </span>
+                          )}
+                        </div>
+
+                        {app.detectedSkills?.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {app.detectedSkills.slice(0, 6).map((sk) => (
+                              <span
+                                key={sk}
+                                className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-zinc-300"
+                              >
+                                {sk}
+                              </span>
+                            ))}
+                            {app.detectedSkills.length > 6 && (
+                              <span className="text-[10px] font-mono text-zinc-500 px-1">
+                                +{app.detectedSkills.length - 6}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {app.jobDescriptionRaw ? (
+                          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed bg-[#08090C] p-2.5 rounded border border-white/[0.06]">
+                            {app.jobDescriptionRaw}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-zinc-600 italic">No job description pasted.</p>
+                        )}
+                      </div>
+
+                      <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            icon={Eye}
+                            onClick={() => setViewingApp(app)}
+                          >
+                            View JD
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Sparkles}
+                            onClick={() => handleUseAppInWriter(app, "hr_email")}
+                          >
+                            Follow-Up
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <Badge variant={statusInfo.variant} size="sm">
+                            {statusInfo.label}
+                          </Badge>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Edit3}
+                            onClick={() => openEditApplicationModal(app)}
+                            className="h-7 w-7 p-0 text-zinc-400 hover:text-white"
+                            title="Edit application"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Trash2}
+                            onClick={() => setDeleteAppTarget(app)}
+                            className="h-7 w-7 p-0 text-zinc-500 hover:text-rose-400"
+                            title="Delete application"
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* =====================================================================
           TAB 1: QUICK APPLY VAULT (1-CLICK COPY ALL LINKS & PROFILE)
@@ -933,6 +1502,302 @@ export const ApplyKitPage = () => {
           })}
         </div>
       )}
+      {/* =====================================================================
+          LOG / EDIT JOB APPLICATION MODAL (SINGLE RAW JD PASTE)
+         ===================================================================== */}
+      <Modal
+        isOpen={showAppModal}
+        onClose={() => setShowAppModal(false)}
+        title={editingAppId ? "Edit Job Application" : "Log New Job Application"}
+        icon={ClipboardList}
+        description="Save where & when you applied plus paste the entire Job Description into one box."
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleSaveApplication} className="space-y-4">
+          {!editingAppId &&
+            appForm.companyName.trim().length >= 2 &&
+            (() => {
+              const dup = applications.find(
+                (a) =>
+                  a.companyName.toLowerCase() === appForm.companyName.trim().toLowerCase()
+              );
+              if (!dup) return null;
+              return (
+                <div className="p-2.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
+                  <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+                  <span>
+                    You already applied to <strong>{dup.companyName}</strong> on{" "}
+                    {new Date(dup.appliedDate).toLocaleDateString()} via {dup.appliedPlatform}.
+                  </span>
+                </div>
+              );
+            })()}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Company Name *"
+              required
+              placeholder="e.g. TCS, Razorpay, TechCorp"
+              value={appForm.companyName}
+              onChange={(e) => setAppForm((p) => ({ ...p, companyName: e.target.value }))}
+            />
+            <Input
+              label="Role / Job Title"
+              placeholder="e.g. Junior MERN Stack Developer"
+              value={appForm.roleTitle}
+              onChange={(e) => setAppForm((p) => ({ ...p, roleTitle: e.target.value }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              label="Location"
+              placeholder="e.g. Pune / Bangalore"
+              value={appForm.location}
+              onChange={(e) => setAppForm((p) => ({ ...p, location: e.target.value }))}
+            />
+            <Input
+              label="Experience Required"
+              placeholder="e.g. 0-1 yr, Fresher, 1-2 yrs"
+              value={appForm.experienceRequired}
+              onChange={(e) => setAppForm((p) => ({ ...p, experienceRequired: e.target.value }))}
+            />
+            <Input
+              label="Applied Date"
+              type="date"
+              value={appForm.appliedDate}
+              onChange={(e) => setAppForm((p) => ({ ...p, appliedDate: e.target.value }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Job Type (Employment Type)"
+              value={appForm.jobType}
+              onChange={(e) => setAppForm((p) => ({ ...p, jobType: e.target.value }))}
+              options={JOB_TYPE_OPTIONS.map((t) => ({ value: t, label: t }))}
+            />
+            <Select
+              label="Work Mode (WFH / Office / Hybrid)"
+              value={appForm.workMode}
+              onChange={(e) => setAppForm((p) => ({ ...p, workMode: e.target.value }))}
+              options={WORK_MODE_OPTIONS.map((w) => ({ value: w, label: w }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Applied Via (Platform / Way)"
+              value={appForm.appliedPlatform}
+              onChange={(e) => setAppForm((p) => ({ ...p, appliedPlatform: e.target.value }))}
+              options={PLATFORM_OPTIONS.map((p) => ({ value: p, label: p }))}
+            />
+            <Select
+              label="Application Status"
+              value={appForm.status}
+              onChange={(e) => setAppForm((p) => ({ ...p, status: e.target.value }))}
+              options={[
+                { value: "applied", label: "Applied" },
+                { value: "hr_call", label: "HR Call Received" },
+                { value: "assignment", label: "Assignment / Task" },
+                { value: "interview", label: "Interview Scheduled" },
+                { value: "offer", label: "Offer" },
+                { value: "rejected", label: "Rejected" }
+              ]}
+            />
+          </div>
+
+          {appForm.appliedPlatform === "Other" && (
+            <Input
+              label="Custom Platform / Way"
+              placeholder="e.g. Cutshort, Instahyre, WhatsApp HR"
+              value={appForm.customPlatform}
+              onChange={(e) => setAppForm((p) => ({ ...p, customPlatform: e.target.value }))}
+            />
+          )}
+
+          <Input
+            label="Career Page URL or HR Gmail (Optional)"
+            placeholder="e.g. https://company.com/careers/... or hr@company.com"
+            value={appForm.applicationLinkOrEmail}
+            onChange={(e) => setAppForm((p) => ({ ...p, applicationLinkOrEmail: e.target.value }))}
+          />
+
+          <Textarea
+            label="Job Description (Paste Full Raw Text Here — 1 Single Box)"
+            rows={7}
+            placeholder="Paste everything copied from the job posting (Job Brief, Requirements, Responsibilities, Skills — whatever is available)..."
+            value={appForm.jobDescriptionRaw}
+            onChange={(e) => setAppForm((p) => ({ ...p, jobDescriptionRaw: e.target.value }))}
+            className="text-xs leading-relaxed"
+          />
+
+          <Input
+            label="Personal Notes (Optional)"
+            placeholder="e.g. Sent resume via Gmail to Priya HR, expected 4 LPA"
+            value={appForm.notes}
+            onChange={(e) => setAppForm((p) => ({ ...p, notes: e.target.value }))}
+          />
+
+          <div className="pt-2 flex justify-end gap-2 border-t border-white/[0.08]">
+            <Button variant="outline" size="sm" onClick={() => setShowAppModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="indigo" size="sm" icon={Save} loading={savingApp}>
+              {editingAppId ? "Save Changes" : "Save Application"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* =====================================================================
+          VIEW FULL JD & DETAILS MODAL (FOR INSTANT HR CALL REFERENCE)
+         ===================================================================== */}
+      <Modal
+        isOpen={!!viewingApp}
+        onClose={() => setViewingApp(null)}
+        title={viewingApp ? `${viewingApp.companyName} — ${viewingApp.roleTitle}` : "Job Details"}
+        icon={Briefcase}
+        maxWidth="max-w-2xl"
+        footer={
+          viewingApp && (
+            <div className="w-full flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Edit3}
+                  onClick={() => {
+                    const target = viewingApp;
+                    setViewingApp(null);
+                    openEditApplicationModal(target);
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="indigo"
+                  size="sm"
+                  icon={Sparkles}
+                  onClick={() => handleUseAppInWriter(viewingApp, "hr_email")}
+                >
+                  Write Follow-Up / Cover
+                </Button>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setViewingApp(null)}>
+                Close
+              </Button>
+            </div>
+          )
+        }
+      >
+        {viewingApp && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08]">
+                <span className="text-[10px] font-mono text-zinc-500 block">APPLIED VIA</span>
+                <span className="font-semibold text-indigo-300">
+                  {viewingApp.appliedPlatform === "Other" && viewingApp.customPlatform
+                    ? viewingApp.customPlatform
+                    : viewingApp.appliedPlatform}
+                </span>
+              </div>
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08]">
+                <span className="text-[10px] font-mono text-zinc-500 block">WORK MODE &amp; TYPE</span>
+                <span className="font-semibold text-emerald-300">
+                  {viewingApp.workMode || "Onsite"} • {viewingApp.jobType || "Full-Time"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08]">
+                <span className="text-[10px] font-mono text-zinc-500 block">DATE</span>
+                <span className="font-semibold text-zinc-200">
+                  {new Date(viewingApp.appliedDate).toLocaleDateString("en-IN")}
+                </span>
+              </div>
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08]">
+                <span className="text-[10px] font-mono text-zinc-500 block">LOCATION</span>
+                <span className="font-semibold text-zinc-200">{viewingApp.location || "—"}</span>
+              </div>
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08] col-span-2 sm:col-span-2">
+                <span className="text-[10px] font-mono text-zinc-500 block">EXPERIENCE REQUIRED</span>
+                <span className="font-semibold text-zinc-200">{viewingApp.experienceRequired || "—"}</span>
+              </div>
+            </div>
+
+            {viewingApp.applicationLinkOrEmail && (
+              <div className="p-2.5 rounded bg-[#08090C] border border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                <span className="text-zinc-400 truncate flex items-center gap-1.5">
+                  <Globe size={12} className="shrink-0" />
+                  <span className="truncate">{viewingApp.applicationLinkOrEmail}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={copiedKey === "app-link" ? Check : Copy}
+                  onClick={() => handleCopy("app-link", viewingApp.applicationLinkOrEmail)}
+                >
+                  {copiedKey === "app-link" ? "Copied" : "Copy"}
+                </Button>
+              </div>
+            )}
+
+            {viewingApp.detectedSkills?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 mr-1">
+                  Auto-Detected Skills:
+                </span>
+                {viewingApp.detectedSkills.map((sk) => (
+                  <Badge key={sk} variant="accent" size="sm">
+                    {sk}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase text-zinc-500">
+                  Saved Raw Job Description
+                </span>
+                {viewingApp.jobDescriptionRaw && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={copiedKey === "full-jd" ? Check : Copy}
+                    onClick={() => handleCopy("full-jd", viewingApp.jobDescriptionRaw)}
+                  >
+                    {copiedKey === "full-jd" ? "Copied JD" : "Copy JD"}
+                  </Button>
+                )}
+              </div>
+              <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] text-xs sm:text-sm text-zinc-200 whitespace-pre-wrap leading-relaxed max-h-72 overflow-y-auto">
+                {viewingApp.jobDescriptionRaw || "No job description saved."}
+              </div>
+            </div>
+
+            {viewingApp.notes && (
+              <div className="p-3 rounded-lg bg-amber-500/[0.06] border border-amber-500/20 text-xs text-amber-100">
+                <strong className="font-mono text-amber-400 block mb-0.5">NOTES:</strong>
+                {viewingApp.notes}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmModal
+        isOpen={!!deleteAppTarget}
+        onClose={() => setDeleteAppTarget(null)}
+        onConfirm={confirmDeleteApplication}
+        loading={deletingApp}
+        title="Delete Job Application"
+        description={
+          deleteAppTarget
+            ? `Remove ${deleteAppTarget.companyName} (${deleteAppTarget.roleTitle}) from your Job Tracker?`
+            : ""
+        }
+        confirmLabel="Delete Application"
+      />
     </div>
   );
 };

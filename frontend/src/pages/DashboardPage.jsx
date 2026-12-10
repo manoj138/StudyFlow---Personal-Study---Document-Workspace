@@ -24,7 +24,8 @@ import {
   PhoneCall,
   Link2,
   Play,
-  Terminal
+  Terminal,
+  ClipboardList
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "../components/common/Modal";
@@ -361,6 +362,14 @@ export const DashboardPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={ClipboardList}
+              onClick={() => navigate("/apply-kit?tab=tracker")}
+            >
+              Job Tracker
+            </Button>
             <Button
               variant="outline"
               size="sm"
