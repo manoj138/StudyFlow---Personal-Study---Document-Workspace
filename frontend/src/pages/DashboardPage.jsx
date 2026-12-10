@@ -25,7 +25,11 @@ import {
   Link2,
   Play,
   Terminal,
-  ClipboardList
+  ClipboardList,
+  Trophy,
+  Award,
+  Medal,
+  Crown
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "../components/common/Modal";
@@ -36,6 +40,8 @@ import { getCalmDrillPack } from "../services/calmCoachService";
 import { getApplyKitData } from "../services/applyKitService";
 import { getSavedSelfIntros } from "../services/resumeIntroService";
 import { getCodingLabOverview } from "../services/codingLabService";
+import { getProfileWithTrophies } from "../services/profileService";
+import { useToast } from "../context/ToastContext";
 import {
   Button,
   Card,
@@ -45,7 +51,8 @@ import {
   CardContent,
   Badge,
   MetricCard,
-  PageHeader
+  PageHeader,
+  ProgressBar
 } from "../components/ui";
 
 const formatShortDuration = (sec = 0) => {
@@ -59,6 +66,7 @@ const formatShortDuration = (sec = 0) => {
 
 export const DashboardPage = () => {
   const { user } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
 
   const [subjects, setSubjects] = useState([]);
@@ -73,6 +81,7 @@ export const DashboardPage = () => {
   const [applyData, setApplyData] = useState(null);
   const [latestIntro, setLatestIntro] = useState(null);
   const [codingLabData, setCodingLabData] = useState(null);
+  const [achievementData, setAchievementData] = useState(null);
   const [copiedKey, setCopiedKey] = useState("");
 
   // Modal State for Add Subject
@@ -108,10 +117,11 @@ export const DashboardPage = () => {
         getCalmDrillPack(),
         getApplyKitData(),
         getSavedSelfIntros(),
-        getCodingLabOverview()
+        getCodingLabOverview(),
+        getProfileWithTrophies()
       ]);
 
-      const [subjRes, docRes, spRes, chRes, engRes, calmRes, appRes, introRes, codingRes] = results;
+      const [subjRes, docRes, spRes, chRes, engRes, calmRes, appRes, introRes, codingRes, profileRes] = results;
 
       if (subjRes.status === "fulfilled" && subjRes.value?.data?.success) {
         setSubjects(subjRes.value.data.data || []);
@@ -158,6 +168,16 @@ export const DashboardPage = () => {
       if (introRes.status === "fulfilled" && introRes.value?.success) {
         const intros = introRes.value.intros || [];
         setLatestIntro(intros[0] || null);
+      }
+
+      if (profileRes?.status === "fulfilled" && profileRes.value?.success) {
+        const ach = profileRes.value.achievements;
+        setAchievementData(ach || null);
+        if (Array.isArray(ach?.newlyUnlocked) && ach.newlyUnlocked.length > 0) {
+          ach.newlyUnlocked.slice(0, 2).forEach((b) => {
+            toast.success(`${b.tier.toUpperCase()} Prize Unlocked: ${b.title}!`);
+          });
+        }
       }
 
       if (codingRes.status === "fulfilled" && codingRes.value?.success) {
@@ -324,6 +344,51 @@ export const DashboardPage = () => {
           onClick={() => navigate("/apply-kit")}
         />
       </div>
+
+      {/* Rank & Trophy Cabinet Shelf */}
+      {achievementData?.summary && (
+        <Card className="border-amber-500/20 bg-gradient-to-r from-[#0E1015] via-[#12131A] to-[#0E1015]">
+          <CardContent className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+                <Trophy size={18} />
+              </div>
+              <div className="min-w-0 space-y-1 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-white">{achievementData.summary.rank}</span>
+                  <Badge variant="accent" size="sm">
+                    {achievementData.summary.totalXp} XP
+                  </Badge>
+                  <span className="text-[11px] font-mono text-zinc-400">
+                    {achievementData.summary.unlockedCount}/{achievementData.summary.totalCount} Prizes
+                  </span>
+                </div>
+                <div className="w-full sm:w-64">
+                  <ProgressBar value={achievementData.summary.rankProgressPercent || 0} size="xs" variant="accent" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/35 text-[11px] font-mono text-cyan-200 inline-flex items-center gap-1">
+                <Crown size={12} /> {achievementData.summary.tierCounts?.platinum || 0} Platinum
+              </span>
+              <span className="px-2.5 py-1 rounded-md bg-yellow-500/10 border border-yellow-400/35 text-[11px] font-mono text-yellow-200 inline-flex items-center gap-1">
+                <Trophy size={12} /> {achievementData.summary.tierCounts?.gold || 0} Gold
+              </span>
+              <span className="px-2.5 py-1 rounded-md bg-slate-400/10 border border-slate-300/30 text-[11px] font-mono text-slate-200 inline-flex items-center gap-1">
+                <Award size={12} /> {achievementData.summary.tierCounts?.silver || 0} Silver
+              </span>
+              <span className="px-2.5 py-1 rounded-md bg-amber-900/25 border border-amber-600/35 text-[11px] font-mono text-amber-300 inline-flex items-center gap-1">
+                <Medal size={12} /> {achievementData.summary.tierCounts?.bronze || 0} Bronze
+              </span>
+              <Button variant="outline" size="sm" icon={ArrowRight} onClick={() => navigate("/profile")}>
+                Profile &amp; Prizes
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* 1-Click Copy Quick Links Bar (from Apply Kit Vault) */}
       <Card className="border-sky-500/20 bg-[#0E1015]">

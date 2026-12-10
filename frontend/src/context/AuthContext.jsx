@@ -50,8 +50,14 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const updateAuthUser = (nextUser) => {
+    if (nextUser) {
+      setUser((prev) => ({ ...(prev || {}), ...nextUser }));
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateAuthUser }}>
       {children}
     </AuthContext.Provider>
   );

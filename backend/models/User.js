@@ -25,6 +25,38 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: ""
     },
+    targetRole: {
+      type: String,
+      default: "Full Stack MERN Developer",
+      trim: true
+    },
+    bio: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    githubUrl: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    linkedinUrl: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    portfolioUrl: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    unlockedBadges: [
+      {
+        badgeId: { type: String, required: true },
+        unlockedAt: { type: Date, default: Date.now },
+        _id: false
+      }
+    ],
     preferences: {
       theme: { type: String, enum: ["dark", "light", "sepia"], default: "dark" },
       readerFontSize: { type: Number, default: 16 },

@@ -20,7 +20,8 @@ import {
   Zap,
   Terminal,
   Code2,
-  ClipboardList
+  ClipboardList,
+  Trophy
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -307,12 +308,21 @@ export const Navbar = ({ onOpenCommandPalette }) => {
 
         {user ? (
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 text-xs font-mono text-zinc-300 bg-[#08090C] border border-white/[0.08] px-2 lg:px-2.5 py-1 rounded-md">
-              <div className="w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center text-[10px] font-bold shrink-0">
+            <Link
+              to="/profile"
+              title="Open Profile & Bronze/Silver/Gold/Platinum Prizes"
+              className={`flex items-center gap-2 text-xs font-mono border px-2 lg:px-2.5 py-1 rounded-md transition-colors ${
+                location.pathname === "/profile"
+                  ? "bg-indigo-600/20 border-indigo-500/45 text-white"
+                  : "bg-[#08090C] border-white/[0.08] text-zinc-300 hover:border-amber-400/40 hover:text-white"
+              }`}
+            >
+              <div className="w-4 h-4 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 flex items-center justify-center text-[10px] font-bold shrink-0">
                 {user.name ? user.name.charAt(0).toUpperCase() : "U"}
               </div>
               <span className="hidden lg:inline truncate max-w-[110px]">{user.name}</span>
-            </div>
+              <Trophy size={11} className="text-amber-400 shrink-0" />
+            </Link>
 
             <Button
               variant="ghost"
@@ -492,7 +502,18 @@ export const Navbar = ({ onOpenCommandPalette }) => {
           </div>
           </div>
 
-          <div className="pt-3 border-t border-white/[0.08] shrink-0">
+          <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
+            <Link
+              to="/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between bg-[#08090C] border border-white/[0.08] text-zinc-200 hover:border-amber-400/40"
+            >
+              <div className="flex items-center gap-2">
+                <Trophy size={13} className="text-amber-400" />
+                <span>Profile &amp; Prizes ({user?.name || "Account"})</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
             <Button
               variant="danger"
               size="sm"

@@ -17,7 +17,8 @@ import {
   Flame,
   Terminal,
   Code2,
-  ClipboardList
+  ClipboardList,
+  Trophy
 } from "lucide-react";
 import { Kbd } from "../ui";
 
@@ -25,7 +26,8 @@ const SIDEBAR_GROUPS = [
   {
     title: "Workspace",
     items: [
-      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, iconClass: "text-zinc-300" }
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, iconClass: "text-zinc-300" },
+      { to: "/profile", label: "Profile & Prizes", icon: Trophy, iconClass: "text-amber-400" }
     ]
   },
   {

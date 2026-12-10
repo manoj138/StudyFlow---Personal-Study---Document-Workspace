@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
+import { computeUserAchievements } from "../services/achievementService.js";
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || "studyflow_secret", {
@@ -94,6 +95,81 @@ export const getMe = async (req, res, next) => {
     res.json({
       success: true,
       data: user
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get full user profile + Bronze/Silver/Gold/Platinum achievements
+// @route   GET /api/auth/profile
+// @access  Private
+export const getProfileWithTrophies = async (req, res, next) => {
+  try {
+    const [user, achievements] = await Promise.all([
+      User.findById(req.user._id).lean(),
+      computeUserAchievements(req.user._id)
+    ]);
+
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found." });
+    }
+
+    res.json({
+      success: true,
+      user,
+      achievements
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update user profile details & preferences
+// @route   PUT /api/auth/profile
+// @access  Private
+export const updateUserProfile = async (req, res, next) => {
+  try {
+    const {
+      name,
+      targetRole,
+      bio,
+      githubUrl,
+      linkedinUrl,
+      portfolioUrl,
+      preferences
+    } = req.body;
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found." });
+    }
+
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (targetRole !== undefined) user.targetRole = String(targetRole || "").trim() || "Full Stack MERN Developer";
+    if (bio !== undefined) user.bio = String(bio || "").trim();
+    if (githubUrl !== undefined) user.githubUrl = String(githubUrl || "").trim();
+    if (linkedinUrl !== undefined) user.linkedinUrl = String(linkedinUrl || "").trim();
+    if (portfolioUrl !== undefined) user.portfolioUrl = String(portfolioUrl || "").trim();
+
+    if (preferences && typeof preferences === "object") {
+      if (["dark", "light", "sepia"].includes(preferences.theme)) {
+        user.preferences.theme = preferences.theme;
+      }
+      if (preferences.readerFontSize) {
+        user.preferences.readerFontSize = Math.min(28, Math.max(12, Number(preferences.readerFontSize) || 16));
+      }
+      if (preferences.readerLineHeight) {
+        user.preferences.readerLineHeight = Math.min(2.4, Math.max(1.2, Number(preferences.readerLineHeight) || 1.6));
+      }
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      message: "Profile updated!",
+      user
     });
   } catch (error) {
     next(error);

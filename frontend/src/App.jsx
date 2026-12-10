@@ -25,6 +25,7 @@ import { ResumeBuilderPage } from "./pages/ResumeBuilderPage";
 import { WarRoomPage } from "./pages/WarRoomPage";
 import { CodingLabHubPage } from "./pages/CodingLabHubPage";
 import { CodingArenaPage } from "./pages/CodingArenaPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -216,6 +217,14 @@ const AppShell = () => {
               element={
                 <ProtectedRoute>
                   <CodingArenaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />
