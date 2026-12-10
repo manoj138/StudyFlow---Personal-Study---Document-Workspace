@@ -23,6 +23,8 @@ import { CalmInterviewPage } from "./pages/CalmInterviewPage";
 import { ApplyKitPage } from "./pages/ApplyKitPage";
 import { ResumeBuilderPage } from "./pages/ResumeBuilderPage";
 import { WarRoomPage } from "./pages/WarRoomPage";
+import { CodingLabHubPage } from "./pages/CodingLabHubPage";
+import { CodingArenaPage } from "./pages/CodingArenaPage";
 import { DocumentScannerLoader } from "./components/common/DocumentScannerLoader";
 
 // Protected Route Guard
@@ -45,7 +47,8 @@ const AppShell = () => {
 
   const isFocusRoute =
     /^\/interview\/[^/]+$/.test(location.pathname) ||
-    /^\/document\/[^/]+$/.test(location.pathname);
+    /^\/document\/[^/]+$/.test(location.pathname) ||
+    /^\/coding-lab\/[^/]+$/.test(location.pathname);
 
   const isPublicPage = ["/", "/login", "/register"].includes(location.pathname);
 
@@ -197,6 +200,22 @@ const AppShell = () => {
               element={
                 <ProtectedRoute>
                   <WarRoomPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/coding-lab"
+              element={
+                <ProtectedRoute>
+                  <CodingLabHubPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/coding-lab/:id"
+              element={
+                <ProtectedRoute>
+                  <CodingArenaPage />
                 </ProtectedRoute>
               }
             />

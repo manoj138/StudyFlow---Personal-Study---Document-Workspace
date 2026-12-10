@@ -14,7 +14,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Flame
+  Flame,
+  Terminal,
+  Code2
 } from "lucide-react";
 import { Kbd } from "../ui";
 
@@ -35,6 +37,13 @@ const SIDEBAR_GROUPS = [
       { to: "/calm-interview", label: "Calm Coach", icon: Shield, iconClass: "text-rose-400" },
       { to: "/war-room", label: "War-Room", icon: Flame, iconClass: "text-orange-400" },
       { to: "/resume-builder", label: "ATS Resume", icon: FileText, iconClass: "text-amber-300" }
+    ]
+  },
+  {
+    title: "Coding Lab",
+    items: [
+      { to: "/coding-lab", label: "Daily 15m Arena", icon: Terminal, iconClass: "text-emerald-400", matchPrefix: "/coding-lab", excludeSearch: "tab=vibe" },
+      { to: "/coding-lab?tab=vibe", label: "Vibe-to-Practice", icon: Code2, iconClass: "text-indigo-400" }
     ]
   },
   {
@@ -74,6 +83,12 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
   };
 
   const isItemActive = (item) => {
+    if (item.to.includes("?")) {
+      return `${location.pathname}${location.search}` === item.to;
+    }
+    if (item.excludeSearch && location.search.includes(item.excludeSearch)) {
+      return false;
+    }
     if (item.exact) return location.pathname === item.to;
     if (location.pathname === item.to) return true;
     if (item.matchPrefix && location.pathname.startsWith(item.matchPrefix)) return true;

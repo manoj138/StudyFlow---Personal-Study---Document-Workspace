@@ -15,7 +15,9 @@ import {
   Zap,
   ArrowRight,
   X,
-  Flame
+  Flame,
+  Terminal,
+  Code2
 } from "lucide-react";
 import API from "../../services/api";
 import { getInterviewSets } from "../../services/interviewService";
@@ -31,6 +33,8 @@ const QUICK_ROUTES = [
   { label: "Emergency War-Room", sub: "15-min pre-call sheet & JD traps", to: "/war-room", icon: Flame, group: "Interview Prep" },
   { label: "ATS Resume Builder", sub: "1-page role clones & PDF export", to: "/resume-builder", icon: FileText, group: "Interview Prep" },
   { label: "Job Apply Kit & HR Calls", sub: "Quick vault, emails & call scripts", to: "/apply-kit", icon: Briefcase, group: "Career" },
+  { label: "Coding Lab — Daily 15m Arena", sub: "No-AI manual MERN coding & bug hunts", to: "/coding-lab", icon: Terminal, group: "Coding Lab" },
+  { label: "Vibe-to-Practice Converter", sub: "Convert AI code snippets into manual drills", to: "/coding-lab?tab=vibe", icon: Code2, group: "Coding Lab" },
   { label: "Document Library", sub: "PDFs, notes & YouTube study docs", to: "/library", icon: BookOpen, group: "Study" },
   { label: "Study Roadmaps", sub: "Daily challenges & progress tracking", to: "/challenge", icon: CalendarCheck, group: "Study" },
   { label: "Revision Center", sub: "Spaced repetition queue", to: "/revision", icon: RotateCcw, group: "Study" }

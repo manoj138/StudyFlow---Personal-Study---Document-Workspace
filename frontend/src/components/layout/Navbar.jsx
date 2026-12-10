@@ -17,11 +17,29 @@ import {
   Sparkles,
   Shield,
   Briefcase,
-  Zap
+  Zap,
+  Terminal,
+  Code2
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
 const STUDY_MENU_ITEMS = [
+  {
+    to: "/coding-lab",
+    label: "Daily 15m Arena",
+    desc: "No-AI manual MERN coding drills",
+    icon: Terminal,
+    iconClass: "text-emerald-400",
+    matchPrefix: "/coding-lab",
+    excludeSearch: "tab=vibe"
+  },
+  {
+    to: "/coding-lab?tab=vibe",
+    label: "Vibe-to-Practice",
+    desc: "Turn AI snippets into manual drills",
+    icon: Code2,
+    iconClass: "text-indigo-400"
+  },
   {
     to: "/library",
     label: "Library",
@@ -137,8 +155,15 @@ export const Navbar = ({ onOpenCommandPalette }) => {
 
   const isActive = (path) => location.pathname === path;
 
-  const isItemActive = (item) =>
-    isActive(item.to) || (item.matchPrefix && location.pathname.startsWith(item.matchPrefix));
+  const isItemActive = (item) => {
+    if (item.to.includes("?")) {
+      return `${location.pathname}${location.search}` === item.to;
+    }
+    if (item.excludeSearch && location.search.includes(item.excludeSearch)) {
+      return false;
+    }
+    return isActive(item.to) || (item.matchPrefix && location.pathname.startsWith(item.matchPrefix));
+  };
 
   const isGroupActive = (items) => items.some(isItemActive);
 

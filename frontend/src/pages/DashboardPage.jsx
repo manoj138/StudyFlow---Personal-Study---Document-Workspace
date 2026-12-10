@@ -23,7 +23,8 @@ import {
   Flame,
   PhoneCall,
   Link2,
-  Play
+  Play,
+  Terminal
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "../components/common/Modal";
@@ -33,6 +34,7 @@ import { getDailyPolisherContext } from "../services/englishPolisherService";
 import { getCalmDrillPack } from "../services/calmCoachService";
 import { getApplyKitData } from "../services/applyKitService";
 import { getSavedSelfIntros } from "../services/resumeIntroService";
+import { getCodingLabOverview } from "../services/codingLabService";
 import {
   Button,
   Card,
@@ -69,6 +71,7 @@ export const DashboardPage = () => {
   const [calmData, setCalmData] = useState(null);
   const [applyData, setApplyData] = useState(null);
   const [latestIntro, setLatestIntro] = useState(null);
+  const [codingLabData, setCodingLabData] = useState(null);
   const [copiedKey, setCopiedKey] = useState("");
 
   // Modal State for Add Subject
@@ -103,10 +106,11 @@ export const DashboardPage = () => {
         getDailyPolisherContext(0),
         getCalmDrillPack(),
         getApplyKitData(),
-        getSavedSelfIntros()
+        getSavedSelfIntros(),
+        getCodingLabOverview()
       ]);
 
-      const [subjRes, docRes, spRes, chRes, engRes, calmRes, appRes, introRes] = results;
+      const [subjRes, docRes, spRes, chRes, engRes, calmRes, appRes, introRes, codingRes] = results;
 
       if (subjRes.status === "fulfilled" && subjRes.value?.data?.success) {
         setSubjects(subjRes.value.data.data || []);
@@ -153,6 +157,10 @@ export const DashboardPage = () => {
       if (introRes.status === "fulfilled" && introRes.value?.success) {
         const intros = introRes.value.intros || [];
         setLatestIntro(intros[0] || null);
+      }
+
+      if (codingRes.status === "fulfilled" && codingRes.value?.success) {
+        setCodingLabData(codingRes.value);
       }
     } catch (err) {
       console.error("Failed to fetch dashboard data:", err);
@@ -243,6 +251,14 @@ export const DashboardPage = () => {
           <>
             <Button
               variant="indigo"
+              size="sm"
+              icon={Terminal}
+              onClick={() => navigate("/coding-lab")}
+            >
+              Coding Lab
+            </Button>
+            <Button
+              variant="outline"
               size="sm"
               icon={Mic}
               onClick={() => navigate("/interview")}
@@ -814,6 +830,9 @@ export const DashboardPage = () => {
               </Button>
               <Button variant="outline" size="sm" icon={FileText} onClick={() => navigate("/resume-builder")}>
                 ATS Resume
+              </Button>
+              <Button variant="outline" size="sm" icon={Terminal} onClick={() => navigate("/coding-lab")}>
+                Coding Lab {codingLabData?.stats ? `(${codingLabData.stats.totalSolved}/${codingLabData.stats.totalDrills})` : ""}
               </Button>
               <Button variant="outline" size="sm" icon={Plus} onClick={() => setShowSubjectModal(true)}>
                 New Track
