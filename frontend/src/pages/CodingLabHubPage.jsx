@@ -29,7 +29,8 @@ import {
   deleteCodingStack,
   importCodingLabMarkdown,
   convertVibeCodeToDrill,
-  deleteCustomCodingDrill
+  deleteCustomCodingDrill,
+  seedStarterCodingPack
 } from "../services/codingLabService";
 import {
   Button,
@@ -97,15 +98,18 @@ export const CodingLabHubPage = () => {
 
   // Upload .MD Bulk Tasks Modal
   const [showUploadModal, setShowUploadModal] = useState(false);
-  const [uploadStackId, setUploadStackId] = useState("javascript");
+  const [uploadStackId, setUploadStackId] = useState("__new__");
+  const [newUploadStackName, setNewUploadStackName] = useState("");
+  const [newUploadStackLang, setNewUploadStackLang] = useState("javascript");
   const [uploadDefaultMode, setUploadDefaultMode] = useState("write_scratch");
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadMdText, setUploadMdText] = useState("");
   const [importingMd, setImportingMd] = useState(false);
+  const [seedingStarter, setSeedingStarter] = useState(false);
 
   // Vibe-to-Practice converter state
   const [vibeTitle, setVibeTitle] = useState("");
-  const [vibeStackId, setVibeStackId] = useState("javascript");
+  const [vibeStackId, setVibeStackId] = useState("");
   const [vibeMode, setVibeMode] = useState("fill_logic");
   const [vibeCode, setVibeCode] = useState("");
   const [converting, setConverting] = useState(false);
@@ -144,6 +148,20 @@ export const CodingLabHubPage = () => {
       });
       if (res?.success) {
         setOverview(res);
+        const fetchedStacks = res.radar || [];
+        if (fetchedStacks.length > 0) {
+          setUploadStackId((prev) =>
+            prev && (prev === "__new__" || fetchedStacks.some((s) => s.id === prev))
+              ? prev
+              : fetchedStacks[0].id
+          );
+          setVibeStackId((prev) =>
+            prev && fetchedStacks.some((s) => s.id === prev) ? prev : fetchedStacks[0].id
+          );
+        } else {
+          setUploadStackId("__new__");
+          setVibeStackId("");
+        }
       }
     } catch (err) {
       toast.error(err.response?.data?.error || "Could not load Coding Lab.");
@@ -201,10 +219,26 @@ export const CodingLabHubPage = () => {
     }
   };
 
+  const handleSeedStarter = async () => {
+    try {
+      setSeedingStarter(true);
+      const res = await seedStarterCodingPack();
+      if (res?.success) {
+        toast.success(res.message || "Loaded 15 starter MERN practice tasks!");
+        await loadOverview();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not load starter pack.");
+    } finally {
+      setSeedingStarter(false);
+    }
+  };
+
   const handleImportMarkdown = async (e) => {
     e.preventDefault();
-    if (!uploadStackId) {
-      toast.warning("Select a Stack first.");
+    const creatingNew = uploadStackId === "__new__" || !uploadStackId;
+    if (creatingNew && !newUploadStackName.trim()) {
+      toast.warning("Enter a name for the new Stack.");
       return;
     }
     if (!uploadFile && (!uploadMdText || uploadMdText.trim().length < 20)) {
@@ -218,12 +252,19 @@ export const CodingLabHubPage = () => {
       if (uploadFile) {
         const fd = new FormData();
         fd.append("file", uploadFile);
-        fd.append("stackId", uploadStackId);
+        if (!creatingNew) {
+          fd.append("stackId", uploadStackId);
+        } else {
+          fd.append("newStackName", newUploadStackName.trim());
+          fd.append("newStackLanguage", newUploadStackLang);
+        }
         fd.append("defaultMode", uploadDefaultMode);
         payload = fd;
       } else {
         payload = {
-          stackId: uploadStackId,
+          ...(creatingNew
+            ? { newStackName: newUploadStackName.trim(), newStackLanguage: newUploadStackLang }
+            : { stackId: uploadStackId }),
           mdText: uploadMdText,
           defaultMode: uploadDefaultMode
         };
@@ -235,7 +276,13 @@ export const CodingLabHubPage = () => {
         setShowUploadModal(false);
         setUploadFile(null);
         setUploadMdText("");
-        setSelectedStackId(uploadStackId);
+        setNewUploadStackName("");
+        const nextStackId = res.stackId || (!creatingNew ? uploadStackId : "all");
+        if (res.stackId) {
+          setUploadStackId(res.stackId);
+          setVibeStackId((prev) => prev || res.stackId);
+        }
+        setSelectedStackId(nextStackId);
         setPage(1);
         handleTabChange("drills");
         await loadOverview();
@@ -340,7 +387,13 @@ export const CodingLabHubPage = () => {
               size="sm"
               icon={Upload}
               onClick={() => {
-                if (selectedStackId !== "all") setUploadStackId(selectedStackId);
+                if (selectedStackId !== "all") {
+                  setUploadStackId(selectedStackId);
+                } else if (radar.length === 0) {
+                  setUploadStackId("__new__");
+                } else if (!uploadStackId) {
+                  setUploadStackId(radar[0].id);
+                }
                 setShowUploadModal(true);
               }}
             >
@@ -360,8 +413,15 @@ export const CodingLabHubPage = () => {
         }
       />
 
-      {/* Top Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      {/* Primary Workspace Tabs */}
+      <div className="flex items-center justify-between gap-3 bg-[#0E1015] p-2 rounded-lg border border-white/[0.08]">
+        <SegmentedTabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
+      </div>
+
+      {activeTab !== "vibe" && (
+        <>
+          {/* Top Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <MetricCard
           label="Manual Code Streak"
           value={`${stats.streakDays || 0}d`}
@@ -393,8 +453,43 @@ export const CodingLabHubPage = () => {
         />
       </div>
 
-      {/* Stack Rustiness Radar */}
-      <Card>
+      {/* Stack Rustiness Radar or Clean Empty Onboarding */}
+      {radar.length === 0 ? (
+        <Card className="border-indigo-500/25 bg-[#0E1015]">
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold">No Stacks or Tasks Yet</CardTitle>
+            <CardDescription>
+              Static sample tasks are hidden by default. Create your own Stack and upload a .md file (up to 500+ tasks), or optionally load the 15 starter MERN tasks below.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-2.5">
+            <Button variant="indigo" size="sm" icon={FolderPlus} onClick={() => setShowStackModal(true)}>
+              Create Your First Stack
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Upload}
+              onClick={() => {
+                setUploadStackId("__new__");
+                setShowUploadModal(true);
+              }}
+            >
+              Upload .md Tasks
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Sparkles}
+              loading={seedingStarter}
+              onClick={handleSeedStarter}
+            >
+              Load 15 Starter MERN Tasks
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
         <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold">Stack Rustiness Radar ({radar.length} Stacks)</CardTitle>
@@ -491,6 +586,7 @@ export const CodingLabHubPage = () => {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Today's 15-Min Sprint */}
       {dailySprint.length > 0 && (
@@ -555,13 +651,12 @@ export const CodingLabHubPage = () => {
           </CardContent>
         </Card>
       )}
+        </>
+      )}
 
-      {/* Tabs + Search + Filters */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-[#0E1015] p-2.5 rounded-lg border border-white/[0.08]">
-        <SegmentedTabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
-
-        {activeTab !== "vibe" && (
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
+      {/* Search + Filters (Arena tabs with stacks only) */}
+      {activeTab !== "vibe" && radar.length > 0 && (
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 bg-[#0E1015] p-2.5 rounded-lg border border-white/[0.08]">
             <div className="w-full sm:w-56">
               <SearchInput
                 value={search}
@@ -603,9 +698,8 @@ export const CodingLabHubPage = () => {
                 ]}
               />
             </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Tab Content */}
       {activeTab === "vibe" ? (
@@ -635,7 +729,11 @@ export const CodingLabHubPage = () => {
                     label="Target Stack"
                     value={vibeStackId}
                     onChange={(e) => setVibeStackId(e.target.value)}
-                    options={stackOptions}
+                    options={
+                      stackOptions.length > 0
+                        ? stackOptions
+                        : [{ value: "", label: "Auto-create 'Vibe Practice' Stack" }]
+                    }
                   />
                   <Select
                     label="Practice Format"
@@ -698,7 +796,7 @@ export const CodingLabHubPage = () => {
             </CardContent>
           </Card>
         </div>
-      ) : visibleDrills.length === 0 ? (
+      ) : radar.length === 0 ? null : visibleDrills.length === 0 ? (
         <EmptyState
           icon={Terminal}
           title={activeTab === "due" ? "No coding drills due right now" : "No tasks match these filters"}
@@ -923,7 +1021,10 @@ export const CodingLabHubPage = () => {
               label="Target Stack"
               value={uploadStackId}
               onChange={(e) => setUploadStackId(e.target.value)}
-              options={stackOptions}
+              options={[
+                ...stackOptions,
+                { value: "__new__", label: "+ Create New Stack Inline" }
+              ]}
             />
             <Select
               label="Default Task Mode"
@@ -936,6 +1037,30 @@ export const CodingLabHubPage = () => {
               ]}
             />
           </div>
+
+          {uploadStackId === "__new__" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-[#08090C] border border-white/[0.08]">
+              <Input
+                label="New Stack Name"
+                required
+                placeholder="e.g. DSA 500, Next.js Hooks, React"
+                value={newUploadStackName}
+                onChange={(e) => setNewUploadStackName(e.target.value)}
+              />
+              <Select
+                label="Stack Language"
+                value={newUploadStackLang}
+                onChange={(e) => setNewUploadStackLang(e.target.value)}
+                options={[
+                  { value: "javascript", label: "JavaScript" },
+                  { value: "typescript", label: "TypeScript" },
+                  { value: "python", label: "Python" },
+                  { value: "sql", label: "SQL" },
+                  { value: "other", label: "Other" }
+                ]}
+              />
+            </div>
+          )}
 
           <div className="border border-dashed border-zinc-800 rounded-lg p-5 text-center bg-[#08090C] relative hover:border-indigo-500/40 transition-colors">
             <input

@@ -52,3 +52,8 @@ export const deleteCustomCodingDrill = async (drillId) => {
   const res = await API.delete(`/coding-lab/custom/${drillId}`);
   return res.data;
 };
+
+export const seedStarterCodingPack = async () => {
+  const res = await API.post("/coding-lab/seed-starter");
+  return res.data;
+};

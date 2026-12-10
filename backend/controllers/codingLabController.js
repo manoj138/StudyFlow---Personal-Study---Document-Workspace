@@ -10,7 +10,8 @@ import {
   convertVibeCodeToDrill,
   createCodingStack,
   deleteCodingStack,
-  importMarkdownDrills
+  importMarkdownDrills,
+  seedStarterCodingPack
 } from "../services/codingLabService.js";
 
 // @desc    Get Coding Lab overview, Stack Rustiness Radar, Daily Sprint, and paginated drills
@@ -87,9 +88,15 @@ export const removeStack = async (req, res, next) => {
 // @access  Private
 export const importMarkdown = async (req, res, next) => {
   try {
-    const { stackId, mdText = "", defaultMode = "write_scratch" } = req.body;
-    if (!stackId) {
-      return res.status(400).json({ success: false, error: "Please select a Stack first." });
+    const {
+      stackId = "",
+      newStackName = "",
+      newStackLanguage = "javascript",
+      mdText = "",
+      defaultMode = "write_scratch"
+    } = req.body;
+    if (!stackId && !String(newStackName || "").trim()) {
+      return res.status(400).json({ success: false, error: "Please select a Stack or enter a new Stack name." });
     }
 
     let rawMarkdown = String(mdText || "");
@@ -106,6 +113,8 @@ export const importMarkdown = async (req, res, next) => {
 
     const result = await importMarkdownDrills(req.user._id, {
       stackId,
+      newStackName,
+      newStackLanguage,
       mdText: rawMarkdown,
       defaultMode
     });
@@ -116,7 +125,7 @@ export const importMarkdown = async (req, res, next) => {
       ...result
     });
   } catch (error) {
-    if (error?.message?.includes("Could not detect") || error?.message?.includes("Selected Stack")) {
+    if (error?.message?.includes("Could not detect") || error?.message?.includes("Stack") || error?.message?.includes("already exists")) {
       return res.status(400).json({ success: false, error: error.message });
     }
     next(error);
@@ -128,6 +137,25 @@ export const importMarkdown = async (req, res, next) => {
         // ignore temp cleanup errors
       }
     }
+  }
+};
+
+// @desc    Optional: seed starter 5 MERN stacks & 15 sample drills into user's workspace
+// @route   POST /api/coding-lab/seed-starter
+// @access  Private
+export const seedStarterPack = async (req, res, next) => {
+  try {
+    const result = await seedStarterCodingPack(req.user._id);
+    res.status(201).json({
+      success: true,
+      message:
+        result.createdDrills > 0
+          ? `Loaded ${result.createdDrills} starter MERN drills across ${result.createdStacks} stacks!`
+          : "Starter MERN drills are already in your Coding Lab.",
+      ...result
+    });
+  } catch (error) {
+    next(error);
   }
 };
 

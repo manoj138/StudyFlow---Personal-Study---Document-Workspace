@@ -7,6 +7,7 @@ import {
   createStack,
   removeStack,
   importMarkdown,
+  seedStarterPack,
   getDrill,
   revealDrillSolution,
   submitDrill,
@@ -23,6 +24,7 @@ router.get("/format-prompt", getFormatPrompt);
 router.post("/stacks", createStack);
 router.delete("/stacks/:stackId", removeStack);
 router.post("/import-markdown", upload.single("file"), importMarkdown);
+router.post("/seed-starter", seedStarterPack);
 router.get("/drills/:id", getDrill);
 router.post("/drills/:id/reveal", revealDrillSolution);
 router.post("/drills/:id/submit", submitDrill);

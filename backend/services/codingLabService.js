@@ -441,16 +441,7 @@ const formatCustomDrill = (doc) => ({
 });
 
 export const resolveStackForUser = async (userId, stackId) => {
-  const builtIn = CODING_TRACKS.find((t) => t.id === stackId);
-  if (builtIn) {
-    return {
-      id: builtIn.id,
-      name: builtIn.label,
-      language: builtIn.language,
-      isCustomStack: false
-    };
-  }
-  if (mongoose.Types.ObjectId.isValid(stackId)) {
+  if (stackId && mongoose.Types.ObjectId.isValid(stackId)) {
     const customStack = await CodingStack.findOne({ _id: stackId, userId }).lean();
     if (customStack) {
       return {
@@ -462,6 +453,89 @@ export const resolveStackForUser = async (userId, stackId) => {
     }
   }
   return null;
+};
+
+const getOrCreateDefaultStack = async (userId, preferredName = "General Practice", language = "javascript") => {
+  const existing = await CodingStack.findOne({ userId }).sort({ createdAt: 1 }).lean();
+  if (existing) {
+    return {
+      id: existing._id.toString(),
+      name: existing.name,
+      language: existing.language || "javascript",
+      isCustomStack: true
+    };
+  }
+  const created = await CodingStack.create({
+    userId,
+    name: preferredName,
+    language,
+    color: "#6366F1",
+    description: "Personal manual coding practice stack"
+  });
+  return {
+    id: created._id.toString(),
+    name: created.name,
+    language: created.language,
+    isCustomStack: true
+  };
+};
+
+export const seedStarterCodingPack = async (userId) => {
+  let createdStacks = 0;
+  let createdDrills = 0;
+
+  for (const trackMeta of CODING_TRACKS) {
+    let stackDoc = await CodingStack.findOne({
+      userId,
+      name: { $regex: `^${trackMeta.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" }
+    });
+
+    if (!stackDoc) {
+      stackDoc = await CodingStack.create({
+        userId,
+        name: trackMeta.label,
+        language: trackMeta.language || "javascript",
+        color: "#6366F1",
+        description: trackMeta.description || ""
+      });
+      createdStacks++;
+    }
+
+    const stackId = stackDoc._id.toString();
+    const drillsForTrack = CODING_LAB_DRILLS.filter((d) => d.track === trackMeta.id);
+
+    for (const d of drillsForTrack) {
+      const exists = await CustomCodingDrill.findOne({
+        userId,
+        stackId,
+        title: d.title
+      }).lean();
+      if (!exists) {
+        await CustomCodingDrill.create({
+          userId,
+          stackId,
+          stackName: stackDoc.name,
+          track: stackDoc.name,
+          language: d.language || stackDoc.language,
+          title: d.title,
+          mode: d.mode,
+          difficulty: d.difficulty,
+          estimatedMinutes: d.estimatedMinutes,
+          prompt: d.prompt,
+          marathiExplanation: d.marathiExplanation || "",
+          functionName: d.functionName || "",
+          starterCode: d.starterCode,
+          referenceSolution: d.referenceSolution,
+          hints: d.hints || [],
+          testSuiteCode: d.testSuiteCode,
+          sourceType: "markdown"
+        });
+        createdDrills++;
+      }
+    }
+  }
+
+  return { createdStacks, createdDrills };
 };
 
 export const createCodingStack = async (userId, { name, language = "javascript", color = "#6366F1", description = "" }) => {
@@ -504,11 +578,23 @@ export const deleteCodingStack = async (userId, stackId) => {
 
 export const importMarkdownDrills = async (
   userId,
-  { stackId, mdText, defaultMode = "write_scratch" }
+  { stackId, newStackName = "", newStackLanguage = "javascript", mdText, defaultMode = "write_scratch" }
 ) => {
-  const stackInfo = await resolveStackForUser(userId, stackId);
+  let stackInfo = await resolveStackForUser(userId, stackId);
+  if (!stackInfo && String(newStackName || "").trim()) {
+    const created = await createCodingStack(userId, {
+      name: String(newStackName).trim(),
+      language: newStackLanguage
+    });
+    stackInfo = {
+      id: created._id.toString(),
+      name: created.name,
+      language: created.language || "javascript",
+      isCustomStack: true
+    };
+  }
   if (!stackInfo) {
-    throw new Error("Selected Stack was not found.");
+    throw new Error("Please select a Stack or enter a new Stack name.");
   }
 
   const parsed = parseCodingLabMarkdown(mdText, {
@@ -606,27 +692,23 @@ export const getCodingLabOverview = async (
   ]);
 
   const progressMap = new Map(progressDocs.map((p) => [p.drillId, p]));
-  const allDrills = [
-    ...customDocs.map(formatCustomDrill),
-    ...CODING_LAB_DRILLS
-  ].map((d) => serializeDrill(d, progressMap, { includeCode: false }));
+  const allDrills = customDocs
+    .map(formatCustomDrill)
+    .map((d) => serializeDrill(d, progressMap, { includeCode: false }));
 
   const now = Date.now();
   const msPerDay = 86400000;
 
-  const allStackDefs = [
-    ...customStacks.map((s) => ({
-      id: s._id.toString(),
-      stackId: s._id.toString(),
-      label: s.name,
-      short: s.language === "typescript" ? "TS" : "JS",
-      language: s.language || "javascript",
-      color: s.color || "#6366F1",
-      description: s.description || "Custom Markdown Stack",
-      isCustomStack: true
-    })),
-    ...CODING_TRACKS.map((t) => ({ ...t, isCustomStack: false }))
-  ];
+  const allStackDefs = customStacks.map((s) => ({
+    id: s._id.toString(),
+    stackId: s._id.toString(),
+    label: s.name,
+    short: s.language === "typescript" ? "TS" : "JS",
+    language: s.language || "javascript",
+    color: s.color || "#6366F1",
+    description: s.description || "Custom Markdown Stack",
+    isCustomStack: true
+  }));
 
   // Build per-stack Rustiness Radar
   const radar = allStackDefs.map((stackMeta) => {
@@ -857,15 +939,12 @@ const buildDeterministicVibeDrill = ({ code, title, stackInfo, mode }) => {
 
 export const convertVibeCodeToDrill = async (
   userId,
-  { code, title = "", stackId = "javascript", mode = "fill_logic" }
+  { code, title = "", stackId = "", mode = "fill_logic" }
 ) => {
   const cleanCode = String(code || "").trim();
-  const stackInfo = (await resolveStackForUser(userId, stackId)) || {
-    id: "javascript",
-    name: "JavaScript",
-    language: "javascript",
-    isCustomStack: false
-  };
+  const stackInfo =
+    (await resolveStackForUser(userId, stackId)) ||
+    (await getOrCreateDefaultStack(userId, "Vibe Practice", "javascript"));
   const cleanMode = VALID_MODES.includes(mode) ? mode : "fill_logic";
   const cleanTitle = String(title || "").trim();
 
