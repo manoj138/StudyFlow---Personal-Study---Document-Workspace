@@ -18,7 +18,9 @@ import {
   Flame,
   Terminal,
   Code2,
-  ClipboardList
+  ClipboardList,
+  Trophy,
+  HelpCircle
 } from "lucide-react";
 import API from "../../services/api";
 import { getInterviewSets } from "../../services/interviewService";
@@ -26,6 +28,8 @@ import { Kbd } from "../ui";
 
 const QUICK_ROUTES = [
   { label: "Dashboard Cockpit", sub: "Overview & daily 3-step routine", to: "/dashboard", icon: LayoutDashboard, group: "Pages" },
+  { label: "Profile & Prizes", sub: "Bronze, Silver, Gold & Platinum trophies", to: "/profile", icon: Trophy, group: "Pages" },
+  { label: "Help & User Guide", sub: "Marathi + English manual for every feature", to: "/help", icon: HelpCircle, group: "Pages" },
   { label: "Today's Due-Only Sprint", sub: "Cross-set active recall due queue", to: "/interview/sprint", icon: Zap, group: "Interview Prep" },
   { label: "Technical Interview Hub", sub: "250+ MERN questions & mock rounds", to: "/interview", icon: Mic, group: "Interview Prep" },
   { label: "Self-Intro Studio", sub: "Resume scripts, teleprompter & JD match", to: "/self-intro", icon: Sparkles, group: "Interview Prep" },

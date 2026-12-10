@@ -18,7 +18,8 @@ import {
   Terminal,
   Code2,
   ClipboardList,
-  Trophy
+  Trophy,
+  HelpCircle
 } from "lucide-react";
 import { Kbd } from "../ui";
 
@@ -27,7 +28,8 @@ const SIDEBAR_GROUPS = [
     title: "Workspace",
     items: [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, iconClass: "text-zinc-300" },
-      { to: "/profile", label: "Profile & Prizes", icon: Trophy, iconClass: "text-amber-400" }
+      { to: "/profile", label: "Profile & Prizes", icon: Trophy, iconClass: "text-amber-400" },
+      { to: "/help", label: "Help & Guide", icon: HelpCircle, iconClass: "text-cyan-400" }
     ]
   },
   {

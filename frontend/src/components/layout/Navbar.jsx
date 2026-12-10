@@ -21,7 +21,8 @@ import {
   Terminal,
   Code2,
   ClipboardList,
-  Trophy
+  Trophy,
+  HelpCircle
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
 
@@ -295,6 +296,20 @@ export const Navbar = ({ onOpenCommandPalette }) => {
       {/* Desktop Right Controls */}
       <div className="hidden md:flex items-center gap-2 shrink-0">
         {user && (
+          <Link
+            to="/help"
+            title="StudyFlow Help & User Manual"
+            className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors whitespace-nowrap ${
+              location.pathname === "/help"
+                ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-200"
+                : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-cyan-300 hover:border-cyan-400/35"
+            }`}
+          >
+            <HelpCircle size={13} className="text-cyan-400" />
+            <span className="font-mono text-[11px]">Help</span>
+          </Link>
+        )}
+        {user && (
           <button
             onClick={onOpenCommandPalette}
             className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
@@ -503,6 +518,17 @@ export const Navbar = ({ onOpenCommandPalette }) => {
           </div>
 
           <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
+            <Link
+              to="/help"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between bg-[#08090C] border border-white/[0.08] text-zinc-200 hover:border-cyan-400/40"
+            >
+              <div className="flex items-center gap-2">
+                <HelpCircle size={13} className="text-cyan-400" />
+                <span>Help &amp; User Guide (मराठी / EN)</span>
+              </div>
+              <ChevronRight size={13} className="text-zinc-500" />
+            </Link>
             <Link
               to="/profile"
               onClick={() => setMobileMenuOpen(false)}
