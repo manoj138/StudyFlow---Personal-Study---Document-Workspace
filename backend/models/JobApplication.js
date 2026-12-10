@@ -106,6 +106,16 @@ const jobApplicationSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
+    resumeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ResumeDoc",
+      default: null
+    },
+    resumeTitle: {
+      type: String,
+      default: "",
+      trim: true
+    },
     notes: {
       type: String,
       default: "",

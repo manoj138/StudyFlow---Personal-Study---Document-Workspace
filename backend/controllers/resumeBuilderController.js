@@ -6,7 +6,11 @@ import {
   extractTextFromFile,
   buildStarterResumeFromContext,
   parseResumePdfToStructured,
-  tailorResumeToJd
+  tailorResumeToJd,
+  auditResumeForShortlist,
+  rewriteBulletForImpact,
+  buildPlainTextAndPortalKit,
+  generateResumeDocxBuffer
 } from "../services/resumeBuilderService.js";
 
 const cleanupTempFile = (filePath) => {
@@ -214,6 +218,87 @@ export const deleteResume = async (req, res, next) => {
     res.json({ success: true, message: "Resume variant deleted." });
   } catch (error) {
     console.error("[Resume Builder Controller - deleteResume]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Compute ATS Shortlist Audit, Plain-Text Parse view & All-Platform Portal Copy Kit
+ */
+export const getResumeShortlistAudit = async (req, res, next) => {
+  try {
+    const dbDoc = await ResumeDoc.findOne({ _id: req.params.id, userId: req.user._id }).lean();
+    if (!dbDoc) {
+      return res.status(404).json({ success: false, error: "Resume not found." });
+    }
+
+    const activeSnapshot = req.body?.resume && typeof req.body.resume === "object"
+      ? { ...dbDoc, ...req.body.resume }
+      : dbDoc;
+
+    const audit = auditResumeForShortlist(activeSnapshot);
+    const { plainTextResume, atsParseStats, portalKit } = buildPlainTextAndPortalKit(activeSnapshot);
+
+    res.json({
+      success: true,
+      audit,
+      plainTextResume,
+      atsParseStats,
+      portalKit
+    });
+  } catch (error) {
+    console.error("[Resume Builder Controller - getResumeShortlistAudit]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Rewrite a weak or unquantified bullet into strong ATS impact phrasing
+ */
+export const rewriteResumeBullet = async (req, res, next) => {
+  try {
+    const dbDoc = await ResumeDoc.findOne({ _id: req.params.id, userId: req.user._id }).lean();
+    if (!dbDoc) {
+      return res.status(404).json({ success: false, error: "Resume not found." });
+    }
+
+    const { bulletText = "", contextTitle = "Project / Role" } = req.body;
+    const result = await rewriteBulletForImpact({
+      bulletText,
+      contextTitle,
+      targetRole: dbDoc.targetRole || dbDoc.basics?.headline || "Full Stack MERN Developer"
+    });
+
+    res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("[Resume Builder Controller - rewriteResumeBullet]:", error);
+    next(error);
+  }
+};
+
+/**
+ * Export clean single-column OOXML .docx resume for Naukri, Workday, Greenhouse & Lever
+ */
+export const exportResumeDocx = async (req, res, next) => {
+  try {
+    const doc = await ResumeDoc.findOne({ _id: req.params.id, userId: req.user._id }).lean();
+    if (!doc) {
+      return res.status(404).json({ success: false, error: "Resume not found." });
+    }
+
+    const buffer = await generateResumeDocxBuffer(doc);
+    const safeBase = `${doc.basics?.fullName || "Resume"}_${doc.targetRole || doc.title || "ATS"}`
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "ATS_Resume";
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
+    res.setHeader("Content-Disposition", `attachment; filename="${safeBase}.docx"`);
+    res.send(buffer);
+  } catch (error) {
+    console.error("[Resume Builder Controller - exportResumeDocx]:", error);
     next(error);
   }
 };

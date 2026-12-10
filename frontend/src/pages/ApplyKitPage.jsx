@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Briefcase,
   Copy,
@@ -39,6 +39,7 @@ import {
   updateJobApplication,
   deleteJobApplication
 } from "../services/applyKitService";
+import { getResumes } from "../services/resumeBuilderService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
 import {
@@ -176,8 +177,12 @@ export const ApplyKitPage = () => {
     applicationLinkOrEmail: "",
     status: "applied",
     jobDescriptionRaw: "",
+    resumeId: "",
+    resumeTitle: "",
     notes: ""
   });
+  const [resumeVariants, setResumeVariants] = useState([]);
+  const navigate = useNavigate();
 
   // Vault State
   const [vault, setVault] = useState({});
@@ -254,9 +259,10 @@ export const ApplyKitPage = () => {
   const loadApplyKit = async () => {
     try {
       setLoading(true);
-      const [kitRes, appsRes] = await Promise.allSettled([
+      const [kitRes, appsRes, resumesRes] = await Promise.allSettled([
         getApplyKitData(),
-        getJobApplications()
+        getJobApplications(),
+        getResumes()
       ]);
 
       if (kitRes.status === "fulfilled" && kitRes.value?.success) {
@@ -275,6 +281,10 @@ export const ApplyKitPage = () => {
       if (appsRes.status === "fulfilled" && appsRes.value?.success) {
         setApplications(appsRes.value.applications || []);
         setTrackerStats(appsRes.value.stats || null);
+      }
+
+      if (resumesRes.status === "fulfilled" && resumesRes.value?.success) {
+        setResumeVariants(resumesRes.value.resumes || []);
       }
     } catch (err) {
       console.error("Failed to load Apply Kit:", err);
@@ -311,6 +321,8 @@ export const ApplyKitPage = () => {
       applicationLinkOrEmail: "",
       status: "applied",
       jobDescriptionRaw: "",
+      resumeId: resumeVariants[0]?._id || "",
+      resumeTitle: resumeVariants[0]?.title || "",
       notes: ""
     });
     setShowAppModal(true);
@@ -333,6 +345,8 @@ export const ApplyKitPage = () => {
       applicationLinkOrEmail: app.applicationLinkOrEmail || "",
       status: app.status || "applied",
       jobDescriptionRaw: app.jobDescriptionRaw || "",
+      resumeId: app.resumeId || "",
+      resumeTitle: app.resumeTitle || "",
       notes: app.notes || ""
     });
     setShowAppModal(true);
@@ -649,6 +663,28 @@ export const ApplyKitPage = () => {
             </Card>
           )}
 
+          {/* Resume Variant Shortlist Performance Strip */}
+          {trackerStats?.resumeStats?.length > 0 && (
+            <Card className="bg-[#0E1015]">
+              <CardContent className="py-2.5 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mr-1">
+                  Resume Shortlist Rate:
+                </span>
+                {trackerStats.resumeStats.map((rs) => (
+                  <span
+                    key={String(rs.resumeId || rs.title)}
+                    className="px-2.5 py-1 rounded-md text-xs font-mono bg-[#08090C] border border-white/[0.08] text-zinc-200"
+                  >
+                    {rs.title}: {rs.applied} applied •{" "}
+                    <span className={rs.shortlistRate > 0 ? "text-emerald-400" : "text-zinc-400"}>
+                      {rs.shortlistRate}% callback
+                    </span>
+                  </span>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Command & Filter Bar */}
           <div className="bg-[#0E1015] p-3 rounded-lg border border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
@@ -838,6 +874,12 @@ export const ApplyKitPage = () => {
                               {formattedDate}
                             </span>
                           )}
+                          {app.resumeTitle && (
+                            <span className="flex items-center gap-1 text-indigo-300">
+                              <FileText size={11} className="text-indigo-400" />
+                              {app.resumeTitle}
+                            </span>
+                          )}
                         </div>
 
                         {app.detectedSkills?.length > 0 && (
@@ -885,6 +927,16 @@ export const ApplyKitPage = () => {
                           >
                             Follow-Up
                           </Button>
+                          {app.jobDescriptionRaw && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={FileText}
+                              onClick={() => navigate(`/resume-builder?tailorJobId=${app._id}`)}
+                            >
+                              Tailor Resume
+                            </Button>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1">
@@ -1616,12 +1668,33 @@ export const ApplyKitPage = () => {
             />
           )}
 
-          <Input
-            label="Career Page URL or HR Gmail (Optional)"
-            placeholder="e.g. https://company.com/careers/... or hr@company.com"
-            value={appForm.applicationLinkOrEmail}
-            onChange={(e) => setAppForm((p) => ({ ...p, applicationLinkOrEmail: e.target.value }))}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Career Page URL or HR Gmail (Optional)"
+              placeholder="e.g. https://company.com/careers/... or hr@company.com"
+              value={appForm.applicationLinkOrEmail}
+              onChange={(e) => setAppForm((p) => ({ ...p, applicationLinkOrEmail: e.target.value }))}
+            />
+            <Select
+              label="Resume Variant Used"
+              value={appForm.resumeId || ""}
+              onChange={(e) => {
+                const chosen = resumeVariants.find((r) => r._id === e.target.value);
+                setAppForm((p) => ({
+                  ...p,
+                  resumeId: e.target.value,
+                  resumeTitle: chosen ? chosen.title : ""
+                }));
+              }}
+              options={[
+                { value: "", label: "Not linked / General Resume" },
+                ...resumeVariants.map((r) => ({
+                  value: r._id,
+                  label: r.isMaster ? `${r.title} (Master)` : r.title
+                }))
+              ]}
+            />
+          </div>
 
           <Textarea
             label="Job Description (Paste Full Raw Text Here — 1 Single Box)"
@@ -1760,14 +1833,24 @@ export const ApplyKitPage = () => {
                   Saved Raw Job Description
                 </span>
                 {viewingApp.jobDescriptionRaw && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={copiedKey === "full-jd" ? Check : Copy}
-                    onClick={() => handleCopy("full-jd", viewingApp.jobDescriptionRaw)}
-                  >
-                    {copiedKey === "full-jd" ? "Copied JD" : "Copy JD"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={FileText}
+                      onClick={() => navigate(`/resume-builder?tailorJobId=${viewingApp._id}`)}
+                    >
+                      Tailor Resume to JD
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={copiedKey === "full-jd" ? Check : Copy}
+                      onClick={() => handleCopy("full-jd", viewingApp.jobDescriptionRaw)}
+                    >
+                      {copiedKey === "full-jd" ? "Copied JD" : "Copy JD"}
+                    </Button>
+                  </div>
                 )}
               </div>
               <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] text-xs sm:text-sm text-zinc-200 whitespace-pre-wrap leading-relaxed max-h-72 overflow-y-auto">

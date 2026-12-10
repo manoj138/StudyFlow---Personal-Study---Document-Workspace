@@ -1,5 +1,6 @@
 import { ApplyProfile } from "../models/ApplyProfile.js";
 import { SelfIntro } from "../models/SelfIntro.js";
+import { ResumeDoc } from "../models/ResumeDoc.js";
 import {
   JobApplication,
   APPLICATION_PLATFORMS,
@@ -229,6 +230,7 @@ export const getJobApplications = async (req, res, next) => {
     let hrCallCount = 0;
     let interviewCount = 0;
     const platformCounts = {};
+    const resumeMap = new Map();
 
     for (const app of allUserApps) {
       const dt = new Date(app.appliedDate || app.createdAt);
@@ -242,7 +244,25 @@ export const getJobApplications = async (req, res, next) => {
         ? app.customPlatform
         : app.appliedPlatform || "Other";
       platformCounts[plat] = (platformCounts[plat] || 0) + 1;
+
+      if (app.resumeId || app.resumeTitle) {
+        const rKey = String(app.resumeId || app.resumeTitle);
+        const rLabel = app.resumeTitle || "Linked Resume";
+        const curr = resumeMap.get(rKey) || { resumeId: app.resumeId || null, title: rLabel, applied: 0, shortlisted: 0 };
+        curr.applied += 1;
+        if (["hr_call", "assignment", "interview", "offer"].includes(app.status)) {
+          curr.shortlisted += 1;
+        }
+        resumeMap.set(rKey, curr);
+      }
     }
+
+    const resumeStats = [...resumeMap.values()]
+      .map((item) => ({
+        ...item,
+        shortlistRate: item.applied > 0 ? Math.round((item.shortlisted / item.applied) * 100) : 0
+      }))
+      .sort((a, b) => b.applied - a.applied);
 
     const q = String(search || "").trim().toLowerCase();
     const filtered = allUserApps.filter((app) => {
@@ -275,7 +295,8 @@ export const getJobApplications = async (req, res, next) => {
         thisWeekCount,
         hrCallCount,
         interviewCount,
-        platformCounts
+        platformCounts,
+        resumeStats
       }
     });
   } catch (error) {
@@ -302,12 +323,24 @@ export const createJobApplication = async (req, res, next) => {
       applicationLinkOrEmail = "",
       status = "applied",
       jobDescriptionRaw = "",
+      resumeId = null,
+      resumeTitle = "",
       notes = ""
     } = req.body;
 
     const cleanCompany = String(companyName || "").trim();
     if (!cleanCompany) {
       return res.status(400).json({ success: false, error: "Company name is required." });
+    }
+
+    let resolvedResumeId = null;
+    let resolvedResumeTitle = String(resumeTitle || "").trim();
+    if (resumeId) {
+      const ownedResume = await ResumeDoc.findOne({ _id: resumeId, userId: req.user._id }).select("title targetRole").lean();
+      if (ownedResume) {
+        resolvedResumeId = ownedResume._id;
+        resolvedResumeTitle = ownedResume.title || resolvedResumeTitle;
+      }
     }
 
     const parsedDate = appliedDate ? new Date(appliedDate) : new Date();
@@ -337,6 +370,8 @@ export const createJobApplication = async (req, res, next) => {
       status: cleanStatus,
       jobDescriptionRaw: cleanJd,
       detectedSkills: extractSkillsFromJd(cleanJd),
+      resumeId: resolvedResumeId,
+      resumeTitle: resolvedResumeTitle,
       notes: String(notes || "").trim()
     });
 
@@ -379,6 +414,8 @@ export const updateJobApplication = async (req, res, next) => {
       applicationLinkOrEmail,
       status,
       jobDescriptionRaw,
+      resumeId,
+      resumeTitle,
       notes
     } = req.body;
 
@@ -399,6 +436,20 @@ export const updateJobApplication = async (req, res, next) => {
     if (applicationLinkOrEmail !== undefined) existing.applicationLinkOrEmail = String(applicationLinkOrEmail || "").trim();
     if (status !== undefined && APPLICATION_STATUSES.includes(status)) existing.status = status;
     if (notes !== undefined) existing.notes = String(notes || "").trim();
+    if (resumeId !== undefined) {
+      if (!resumeId) {
+        existing.resumeId = null;
+        existing.resumeTitle = String(resumeTitle || "").trim();
+      } else {
+        const ownedResume = await ResumeDoc.findOne({ _id: resumeId, userId: req.user._id }).select("title").lean();
+        if (ownedResume) {
+          existing.resumeId = ownedResume._id;
+          existing.resumeTitle = ownedResume.title;
+        }
+      }
+    } else if (resumeTitle !== undefined) {
+      existing.resumeTitle = String(resumeTitle || "").trim();
+    }
 
     if (jobDescriptionRaw !== undefined) {
       const cleanJd = String(jobDescriptionRaw || "").trim();

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   FileText,
   Download,
@@ -14,7 +15,11 @@ import {
   Sparkles,
   CheckCircle2,
   AlertTriangle,
-  Layers
+  Layers,
+  ShieldCheck,
+  Wand2,
+  Globe,
+  Bot
 } from "lucide-react";
 import {
   getResumes,
@@ -22,8 +27,12 @@ import {
   cloneResumeVariant,
   updateResumeDoc,
   tailorResumeToJob,
-  deleteResumeVariant
+  deleteResumeVariant,
+  auditResumeShortlist,
+  rewriteResumeBullet,
+  downloadResumeDocx
 } from "../services/resumeBuilderService";
+import { getJobApplications } from "../services/applyKitService";
 import { AtsResumeSheet } from "../components/resume/AtsResumeSheet";
 import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
@@ -64,7 +73,9 @@ const EDITOR_TABS = [
   { id: "experience", label: "Experience" },
   { id: "projects", label: "Projects" },
   { id: "education", label: "Education" },
-  { id: "tailor", label: "Tailor JD" }
+  { id: "tailor", label: "Tailor JD" },
+  { id: "audit", label: "ATS Audit" },
+  { id: "portal", label: "Portal Sync" }
 ];
 
 const A4_MAX_PX = 1122; // 297mm at 96dpi
@@ -80,6 +91,7 @@ const moveArrayItem = (arr, index, delta) => {
 
 export const ResumeBuilderPage = () => {
   const { toast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingResume, setDeletingResume] = useState(false);
   const [resumes, setResumes] = useState([]);
@@ -105,6 +117,15 @@ export const ResumeBuilderPage = () => {
   const [tailoring, setTailoring] = useState(false);
   const [jdAnalysis, setJdAnalysis] = useState(null);
   const [highlightJdKeywords, setHighlightJdKeywords] = useState(true);
+  const [tailorJobBanner, setTailorJobBanner] = useState("");
+
+  // Shortlist Audit, ATS Bot View & Portal Sync state
+  const [auditReport, setAuditReport] = useState(null);
+  const [auditing, setAuditing] = useState(false);
+  const [previewMode, setPreviewMode] = useState("visual"); // "visual" | "ats"
+  const [exportingDocx, setExportingDocx] = useState(false);
+  const [rewritingKey, setRewritingKey] = useState("");
+  const [copiedKey, setCopiedKey] = useState("");
 
   // Live 1-page fit calculation & responsive preview scaling
   const sheetRef = useRef(null);
@@ -118,6 +139,52 @@ export const ResumeBuilderPage = () => {
   useEffect(() => {
     loadAllResumes();
   }, []);
+
+  useEffect(() => {
+    const jobId = searchParams.get("tailorJobId");
+    const resumeIdParam = searchParams.get("resumeId");
+    if (!jobId && !resumeIdParam) return;
+    if (loading || resumes.length === 0) return;
+
+    if (resumeIdParam) {
+      const target = resumes.find((r) => r._id === resumeIdParam);
+      if (target && target._id !== activeId) selectResume(target);
+    }
+
+    if (jobId) {
+      (async () => {
+        try {
+          const res = await getJobApplications();
+          const job = (res?.applications || []).find((a) => a._id === jobId);
+          if (job) {
+            setJdRole(job.roleTitle || "");
+            setJdText(job.jobDescriptionRaw || "");
+            setTailorJobBanner(`${job.companyName} — ${job.roleTitle}`);
+            setActiveTab("tailor");
+            if (job.resumeId) {
+              const linked = resumes.find((r) => r._id === String(job.resumeId));
+              if (linked) selectResume(linked);
+            }
+          }
+        } catch {
+          // ignore if job fetch fails
+        } finally {
+          const next = new URLSearchParams(searchParams);
+          next.delete("tailorJobId");
+          next.delete("resumeId");
+          setSearchParams(next, { replace: true });
+        }
+      })();
+    }
+  }, [searchParams, loading, resumes.length]);
+
+  useEffect(() => {
+    if (!activeId || !draft) return;
+    const timer = setTimeout(() => {
+      runShortlistAudit(activeId, draft);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [activeId, draft]);
 
   useEffect(() => {
     if (!sheetRef.current) return;
@@ -279,6 +346,107 @@ export const ResumeBuilderPage = () => {
     }
   };
 
+  const runShortlistAudit = async (resumeId, snapshot) => {
+    try {
+      setAuditing(true);
+      const res = await auditResumeShortlist(resumeId, snapshot);
+      if (res?.success) {
+        setAuditReport(res);
+      }
+    } catch {
+      // silent background audit fallback
+    } finally {
+      setAuditing(false);
+    }
+  };
+
+  const handleExportDocx = async () => {
+    if (!activeId || !draft) return;
+    try {
+      setExportingDocx(true);
+      if (dirty) await handleSave();
+      const cleanName = `${draft?.basics?.fullName || "Resume"}_${draft?.targetRole || "ATS"}`
+        .replace(/[^a-zA-Z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
+      await downloadResumeDocx(activeId, `${cleanName || "ATS_Resume"}.docx`);
+      toast.success("Clean ATS .docx downloaded!");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not export .docx file.");
+    } finally {
+      setExportingDocx(false);
+    }
+  };
+
+  const handleRewriteBullet = async (sectionKey, itemIndex, bulletIndex, bulletText, contextTitle) => {
+    if (!activeId || !bulletText?.trim()) return;
+    const key = `${sectionKey}-${itemIndex}-${bulletIndex}`;
+    try {
+      setRewritingKey(key);
+      const res = await rewriteResumeBullet(activeId, { bulletText, contextTitle });
+      if (res?.success && res.strongRewrite) {
+        updateDraft((p) => {
+          const list = [...(p[sectionKey] || [])];
+          const bullets = [...(list[itemIndex]?.bullets || [])];
+          bullets[bulletIndex] = { ...bullets[bulletIndex], text: res.strongRewrite };
+          list[itemIndex] = { ...list[itemIndex], bullets };
+          return { ...p, [sectionKey]: list };
+        });
+        toast.success("Bullet rewritten! Replace [X%] with your real number if applicable.");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not rewrite bullet.");
+    } finally {
+      setRewritingKey("");
+    }
+  };
+
+  const handleCopyText = async (key, text, label = "Copied") => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(`${label} copied!`);
+      setTimeout(() => setCopiedKey(""), 1800);
+    } catch {
+      toast.error("Copy failed.");
+    }
+  };
+
+  const handleDownloadTxt = () => {
+    const txt = auditReport?.plainTextResume || "";
+    if (!txt) return;
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(draft?.basics?.fullName || "Resume").replace(/\s+/g, "_")}_ATS_PlainText.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleInsertSuggestedBullet = (bulletText) => {
+    updateDraft((p) => {
+      if (Array.isArray(p.experience) && p.experience.length > 0) {
+        const list = [...p.experience];
+        list[0] = {
+          ...list[0],
+          bullets: [...(list[0].bullets || []), { text: bulletText, visible: true }]
+        };
+        return { ...p, experience: list };
+      }
+      if (Array.isArray(p.projects) && p.projects.length > 0) {
+        const list = [...p.projects];
+        list[0] = {
+          ...list[0],
+          bullets: [...(list[0].bullets || []), { text: bulletText, visible: true }]
+        };
+        return { ...p, projects: list };
+      }
+      return p;
+    });
+    toast.success("Inserted bullet into your top Experience/Project!");
+  };
+
   const handleExportPdf = async () => {
     if (dirty && activeId) {
       await handleSave();
@@ -391,6 +559,15 @@ export const ResumeBuilderPage = () => {
               >
                 {saving ? "Saving..." : dirty ? "Save Changes" : "Saved"}
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={Download}
+                loading={exportingDocx}
+                onClick={handleExportDocx}
+              >
+                Export .docx
+              </Button>
               <Button variant="primary" size="sm" icon={Download} onClick={handleExportPdf}>
                 Export PDF
               </Button>
@@ -440,6 +617,28 @@ export const ResumeBuilderPage = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {auditReport?.audit && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("audit")}
+                    className="cursor-pointer"
+                    title="Click to inspect ATS Shortlist Audit"
+                  >
+                    <Badge
+                      variant={
+                        auditReport.audit.score >= 82
+                          ? "success"
+                          : auditReport.audit.score >= 60
+                          ? "warning"
+                          : "danger"
+                      }
+                      size="sm"
+                      icon={ShieldCheck}
+                    >
+                      ATS Score: {auditReport.audit.score}/100
+                    </Badge>
+                  </button>
+                )}
                 <Badge variant={isOverflowing ? "warning" : "success"} size="sm">
                   {isOverflowing ? <AlertTriangle size={11} className="mr-1 inline" /> : null}
                   Page Fit: {pageFitPercent}% {isOverflowing ? "(Trim or Compact)" : "(1 Page Safe)"}
@@ -1010,6 +1209,23 @@ export const ResumeBuilderPage = () => {
                               />
                               <button
                                 type="button"
+                                disabled={rewritingKey === `experience-${eIdx}-${bIdx}`}
+                                onClick={() =>
+                                  handleRewriteBullet(
+                                    "experience",
+                                    eIdx,
+                                    bIdx,
+                                    bl.text,
+                                    `${exp.role} @ ${exp.company}`
+                                  )
+                                }
+                                className="p-1.5 text-indigo-400 hover:text-indigo-300 disabled:opacity-40 cursor-pointer"
+                                title="Rewrite bullet with strong action verb & impact"
+                              >
+                                <Wand2 size={12} />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() =>
                                   updateDraft((p) => {
                                     const list = [...p.experience];
@@ -1200,6 +1416,23 @@ export const ResumeBuilderPage = () => {
                                 }
                                 className="flex-1 min-w-0 bg-[#0E1015] border border-white/[0.1] rounded p-1.5 text-xs text-zinc-200"
                               />
+                              <button
+                                type="button"
+                                disabled={rewritingKey === `projects-${pIdx}-${bIdx}`}
+                                onClick={() =>
+                                  handleRewriteBullet(
+                                    "projects",
+                                    pIdx,
+                                    bIdx,
+                                    bl.text,
+                                    `${proj.name} (${proj.techStack || "MERN"})`
+                                  )
+                                }
+                                className="p-1.5 text-indigo-400 hover:text-indigo-300 disabled:opacity-40 cursor-pointer"
+                                title="Rewrite bullet with strong action verb & impact"
+                              >
+                                <Wand2 size={12} />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1402,6 +1635,12 @@ export const ResumeBuilderPage = () => {
                 {/* TAB: TAILOR TO JD */}
                 {activeTab === "tailor" && (
                   <div className="space-y-3">
+                    {tailorJobBanner && (
+                      <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200 flex items-center justify-between gap-2">
+                        <span>Loaded JD from Job Tracker: <strong>{tailorJobBanner}</strong></span>
+                        <button type="button" onClick={() => setTailorJobBanner("")} className="text-indigo-300 hover:text-white">✕</button>
+                      </div>
+                    )}
                     <form onSubmit={handleTailorJd} className="space-y-3">
                       <div>
                         <label className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
@@ -1487,7 +1726,218 @@ export const ResumeBuilderPage = () => {
                             </Button>
                           </div>
                         )}
+
+                        {jdAnalysis.suggestedBullets?.length > 0 && (
+                          <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                            <span className="text-[10px] font-mono uppercase text-indigo-300">
+                              Suggested JD-Aligned Bullets (1-Click Insert):
+                            </span>
+                            <div className="space-y-2">
+                              {jdAnalysis.suggestedBullets.map((bul, idx) => (
+                                <div key={idx} className="p-2 rounded bg-[#0E1015] border border-white/[0.08] space-y-1.5">
+                                  <p className="text-[11px] text-zinc-300 leading-relaxed">{bul}</p>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    icon={Plus}
+                                    onClick={() => handleInsertSuggestedBullet(bul)}
+                                  >
+                                    Insert into Top Role/Project
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === "audit" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-semibold text-white">All-Platform Shortlist Readiness</h4>
+                        <p className="text-[11px] text-zinc-400">
+                          Checks quantifiable impact, action verbs, links &amp; ATS hygiene.
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        icon={ShieldCheck}
+                        loading={auditing}
+                        onClick={() => runShortlistAudit(activeId, draft)}
+                      >
+                        Re-Audit
+                      </Button>
+                    </div>
+
+                    {auditReport?.audit ? (
+                      <div className="space-y-3">
+                        <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/[0.08] flex items-center justify-between">
+                          <div>
+                            <div className="text-xl font-bold text-white font-mono">
+                              {auditReport.audit.score} <span className="text-xs text-zinc-500">/ 100</span>
+                            </div>
+                            <div className="text-[11px] text-zinc-400">
+                              {auditReport.audit.stats.metricBullets}/{auditReport.audit.stats.totalBullets} quantified bullets • {auditReport.audit.stats.skillCount} skills
+                            </div>
+                          </div>
+                          <Badge
+                            variant={
+                              auditReport.audit.score >= 82
+                                ? "success"
+                                : auditReport.audit.score >= 60
+                                ? "warning"
+                                : "danger"
+                            }
+                          >
+                            {auditReport.audit.grade}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {auditReport.audit.checks.map((chk) => (
+                            <div
+                              key={chk.id}
+                              className={`p-2.5 rounded-lg border text-xs flex items-start gap-2 ${
+                                chk.status === "passed"
+                                  ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-200"
+                                  : chk.status === "warning"
+                                  ? "bg-amber-500/5 border-amber-500/25 text-amber-200"
+                                  : "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                              }`}
+                            >
+                              {chk.status === "passed" ? (
+                                <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-emerald-400" />
+                              ) : (
+                                <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                              )}
+                              <span>{chk.label}</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {auditReport.audit.weakBullets?.length > 0 && (
+                          <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                            <span className="text-[10px] font-mono uppercase text-amber-400">
+                              Bullets Missing Metrics or Strong Action Verbs ({auditReport.audit.weakBullets.length})
+                            </span>
+                            {auditReport.audit.weakBullets.slice(0, 5).map((wb, idx) => (
+                              <div key={idx} className="p-2.5 rounded bg-[#08090C] border border-white/[0.08] space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-zinc-500">
+                                  <span>{wb.itemName}</span>
+                                  <span>{wb.startsWithWeakVerb ? "Weak opener" : "Add number / metric"}</span>
+                                </div>
+                                <p className="text-[11px] text-zinc-300">{wb.text}</p>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  icon={Wand2}
+                                  loading={rewritingKey === `${wb.section}-${wb.itemIndex}-${wb.bulletIndex}`}
+                                  onClick={() =>
+                                    handleRewriteBullet(wb.section, wb.itemIndex, wb.bulletIndex, wb.text, wb.itemName)
+                                  }
+                                >
+                                  Rewrite With Impact
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-zinc-500 py-6 text-center">Running shortlist audit...</div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === "portal" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-semibold text-white flex items-center gap-1.5">
+                          <Globe size={13} className="text-sky-400" />
+                          <span>Naukri, LinkedIn &amp; Workday Copy Kit</span>
+                        </h4>
+                        <p className="text-[11px] text-zinc-400">
+                          Ready-to-paste snippets generated directly from this Resume variant.
+                        </p>
+                      </div>
+                      <Button variant="outline" size="sm" icon={Download} onClick={handleDownloadTxt}>
+                        .TXT
+                      </Button>
+                    </div>
+
+                    {auditReport?.portalKit ? (
+                      <div className="space-y-3">
+                        <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-mono uppercase text-emerald-400">
+                              Naukri Resume Headline ({auditReport.portalKit.naukriHeadline.length}/250)
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={Copy}
+                              onClick={() =>
+                                handleCopyText("naukriHeadline", auditReport.portalKit.naukriHeadline, "Naukri Headline")
+                              }
+                            >
+                              {copiedKey === "naukriHeadline" ? "Copied" : "Copy"}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-zinc-200 leading-relaxed">
+                            {auditReport.portalKit.naukriHeadline}
+                          </p>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-mono uppercase text-sky-400">
+                              Key Skills (Comma-Separated Tags)
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={Copy}
+                              onClick={() =>
+                                handleCopyText("skillsCsv", auditReport.portalKit.keySkillsCsv, "Key Skills")
+                              }
+                            >
+                              {copiedKey === "skillsCsv" ? "Copied" : "Copy"}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-zinc-300 font-mono leading-relaxed">
+                            {auditReport.portalKit.keySkillsCsv}
+                          </p>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-[#08090C] border border-white/[0.08] space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-mono uppercase text-indigo-400">
+                              LinkedIn About / Career Summary
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={Copy}
+                              onClick={() =>
+                                handleCopyText("liAbout", auditReport.portalKit.linkedinAbout, "LinkedIn About")
+                              }
+                            >
+                              {copiedKey === "liAbout" ? "Copied" : "Copy"}
+                            </Button>
+                          </div>
+                          <pre className="text-xs text-zinc-300 whitespace-pre-wrap font-sans leading-relaxed">
+                            {auditReport.portalKit.linkedinAbout}
+                          </pre>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-zinc-500 py-6 text-center">Generating portal snippets...</div>
                     )}
                   </div>
                 )}
@@ -1500,11 +1950,34 @@ export const ResumeBuilderPage = () => {
             <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-[#0E1015] border border-white/[0.08] rounded-lg px-3.5 py-2.5">
               <div className="flex items-center gap-2 text-xs">
                 <FileText size={14} className="text-indigo-400" />
-                <span className="font-medium text-white">Live 1-Page ATS Preview</span>
+                <span className="font-medium text-white">
+                  {previewMode === "ats" ? "ATS Bot Raw Parse View" : "Live 1-Page ATS Preview"}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {jdAnalysis?.matchedKeywords?.length > 0 && (
+                <div className="inline-flex rounded border border-white/[0.1] bg-[#08090C] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("visual")}
+                    className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                      previewMode === "visual" ? "bg-indigo-600 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Visual PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("ats")}
+                    className={`px-2.5 py-1 rounded cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                      previewMode === "ats" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <Bot size={11} /> ATS Bot View
+                  </button>
+                </div>
+
+                {jdAnalysis?.matchedKeywords?.length > 0 && previewMode === "visual" && (
                   <button
                     type="button"
                     onClick={() => setHighlightJdKeywords((prev) => !prev)}
@@ -1540,7 +2013,42 @@ export const ResumeBuilderPage = () => {
               </div>
             </div>
 
-            <div ref={previewContainerRef} className="w-full overflow-hidden pb-4 ats-print-container">
+            {previewMode === "ats" && (
+              <div className="no-print p-4 rounded-xl bg-[#0E1015] border border-emerald-500/25 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                  <div className="text-xs text-emerald-300 font-medium">
+                    Exact linear text extracted by Naukri, Workday, Greenhouse &amp; Lever parsers
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {auditReport?.atsParseStats && (
+                      <Badge variant="neutral" size="sm">
+                        {auditReport.atsParseStats.wordCount} words • {auditReport.atsParseStats.skillsDetected} skills
+                      </Badge>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={Copy}
+                      onClick={() =>
+                        handleCopyText("plainAts", auditReport?.plainTextResume || "", "ATS Plain Text")
+                      }
+                    >
+                      {copiedKey === "plainAts" ? "Copied" : "Copy Plain Text"}
+                    </Button>
+                  </div>
+                </div>
+                <pre className="text-xs font-mono text-zinc-300 bg-[#08090C] p-4 rounded-lg border border-white/[0.06] whitespace-pre-wrap leading-relaxed max-h-[820px] overflow-y-auto">
+                  {auditReport?.plainTextResume || "Loading ATS parse output..."}
+                </pre>
+              </div>
+            )}
+
+            <div
+              ref={previewContainerRef}
+              className={`w-full overflow-hidden pb-4 ats-print-container ${
+                previewMode === "ats" ? "hidden print:block" : ""
+              }`}
+            >
               <div
                 className="ats-scale-outer mx-auto"
                 style={{

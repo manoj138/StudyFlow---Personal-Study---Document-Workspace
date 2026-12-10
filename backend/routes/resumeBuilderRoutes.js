@@ -7,7 +7,10 @@ import {
   cloneResume,
   updateResume,
   runJdTailor,
-  deleteResume
+  deleteResume,
+  getResumeShortlistAudit,
+  rewriteResumeBullet,
+  exportResumeDocx
 } from "../controllers/resumeBuilderController.js";
 
 const router = express.Router();
@@ -19,6 +22,9 @@ router.post("/import-pdf", upload.single("file"), importResumeFromFile);
 router.post("/:id/clone", cloneResume);
 router.put("/:id", updateResume);
 router.post("/:id/tailor-jd", runJdTailor);
+router.post("/:id/audit", getResumeShortlistAudit);
+router.post("/:id/rewrite-bullet", rewriteResumeBullet);
+router.get("/:id/export-docx", exportResumeDocx);
 router.delete("/:id", deleteResume);
 
 export default router;
