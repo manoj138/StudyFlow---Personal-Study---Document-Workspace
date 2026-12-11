@@ -40,6 +40,7 @@ import {
   deleteJobApplication
 } from "../services/applyKitService";
 import { getResumes } from "../services/resumeBuilderService";
+import { PortalSearchTab } from "../components/PortalSearchTab";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
 import {
@@ -106,6 +107,7 @@ const getTodayInputDate = () => {
 
 const APPLY_TABS = [
   { id: "tracker", label: "Job Tracker", icon: ClipboardList },
+  { id: "portals", label: "Job Search Portals", icon: Globe },
   { id: "vault", label: "Quick Apply Vault", icon: Link2 },
   { id: "writer", label: "Form Q&A, Cover Letter & Email", icon: Sparkles },
   { id: "incoming", label: "Incoming HR Call", icon: PhoneIncoming },
@@ -232,7 +234,7 @@ export const ApplyKitPage = () => {
     const paramJd = searchParams.get("jd");
     const paramType = searchParams.get("type");
 
-    if (paramTab && ["tracker", "vault", "writer", "incoming", "outgoing"].includes(paramTab)) {
+    if (paramTab && ["tracker", "portals", "vault", "writer", "incoming", "outgoing"].includes(paramTab)) {
       setActiveTab(paramTab);
     }
     if (paramCompany) setCompanyName(paramCompany);
@@ -306,7 +308,9 @@ export const ApplyKitPage = () => {
     }
   };
 
-  const openNewApplicationModal = () => {
+  const openNewApplicationModal = (prefill = {}) => {
+    const overrides =
+      prefill && typeof prefill === "object" && !prefill.nativeEvent ? prefill : {};
     setEditingAppId(null);
     setAppForm({
       companyName: "",
@@ -323,7 +327,8 @@ export const ApplyKitPage = () => {
       jobDescriptionRaw: "",
       resumeId: resumeVariants[0]?._id || "",
       resumeTitle: resumeVariants[0]?.title || "",
-      notes: ""
+      notes: "",
+      ...overrides
     });
     setShowAppModal(true);
   };
@@ -559,12 +564,22 @@ export const ApplyKitPage = () => {
         breadcrumb={
           activeTab === "tracker"
             ? "STUDYFLOW // JOB APPLICATION TRACKER"
+            : activeTab === "portals"
+            ? "STUDYFLOW // TRUSTED JOB PORTALS"
             : "STUDYFLOW // JOB APPLY & HR CALL STUDIO"
         }
-        title={activeTab === "tracker" ? "Job Application Tracker" : "Apply Kit & HR Call Coach"}
+        title={
+          activeTab === "tracker"
+            ? "Job Application Tracker"
+            : activeTab === "portals"
+            ? "Trusted Job Portal Search"
+            : "Apply Kit & HR Call Coach"
+        }
         description={
           activeTab === "tracker"
             ? "Log every job application across portals, paste the raw JD once, and compare interview callbacks per Resume clone."
+            : activeTab === "portals"
+            ? "Select trusted portals, set role, location, job/internship type & freshness once to launch pre-filtered job feeds in 1 click."
             : "Copy saved profile links in 1 click, draft tailored emails & form answers, and practice incoming or follow-up HR calls."
         }
         badge={hasResumeProfile ? `Linked: ${resumeTitle}` : "Career OS"}
@@ -745,7 +760,7 @@ export const ApplyKitPage = () => {
               </div>
             </div>
 
-            <Button variant="indigo" size="sm" icon={Plus} onClick={openNewApplicationModal}>
+            <Button variant="indigo" size="sm" icon={Plus} onClick={() => openNewApplicationModal()}>
               Log Job Application
             </Button>
           </div>
@@ -977,6 +992,19 @@ export const ApplyKitPage = () => {
             );
           })()}
         </div>
+      )}
+
+      {/* =====================================================================
+          TAB 0.5: TRUSTED JOB PORTALS FILTERED LINK BUILDER
+         ===================================================================== */}
+      {activeTab === "portals" && (
+        <PortalSearchTab
+          jobTypeOptions={JOB_TYPE_OPTIONS}
+          onCopy={handleCopy}
+          copiedKey={copiedKey}
+          onLogAppliedJob={(prefill) => openNewApplicationModal(prefill)}
+          flashStatus={flashStatus}
+        />
       )}
 
       {/* =====================================================================

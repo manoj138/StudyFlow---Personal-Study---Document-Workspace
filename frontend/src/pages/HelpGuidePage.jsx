@@ -333,22 +333,24 @@ const GUIDE_ITEMS = [
     title: "Apply Kit (Vault, HR Emails & Call Scripts)",
     badge: "1-Click Apply",
     mr: {
-      what: "वारंवार लागणारे Links (LinkedIn/GitHub/Portfolio/Drive), HR Email, Cover Letter, Form Q&A आणि HR Call Scripts.",
+      what: "Trusted Job Portals वर 1-click filtered search, Links/CTC Vault, HR Email, Cover Letter, Form Q&A आणि HR Call Scripts.",
       how: [
+        "'Job Search Portals' tab मध्ये Role, Location, Internship/Job, Work Mode आणि Freshness (24h/3d/7d) निवडून सर्व trusted portals च्या filtered links थेट उघडा.",
         "'Quick Apply Vault' tab मध्ये तुमचे Links, Notice Period व CTC सेव्ह करा.",
         "'Email / Cover Letter / Form Q&A' tab मध्ये कंपनीचं नाव टाकून 1-click उत्तरं व मेल तयार करा.",
         "'Incoming / Outgoing HR Calls' tabs मध्ये पगार (CTC) किंवा नोटिस पिरियड बद्दल नेमकं काय बोलायचं याचे scripts वाचा."
       ],
-      result: "दर वेळी नोकरीचे फॉर्म भरताना tabs उघडून links कॉपी करण्याची गरज राहत नाही व HR ला व्यावसायिक उत्तरं पाठवता येतात."
+      result: "दर वेळी नोकरीच्या portals वर filters लावत बसण्याची आणि forms मध्ये links कॉपी करण्याची गरज राहत नाही व HR ला व्यावसायिक उत्तरं पाठवता येतात."
     },
     en: {
-      what: "Stores Quick Apply links/CTC details, generates tailored Cover Letters & HR emails, and provides Incoming/Outgoing HR call scripts.",
+      what: "1-click filtered search across trusted job portals, Quick Apply Vault links/CTC, tailored Cover Letters & HR emails, and HR call scripts.",
       how: [
+        "Use 'Job Search Portals' to pick portals, role, location, job/internship, work mode, and freshness (24h/3d/7d) to open pre-filtered job feeds.",
         "Save LinkedIn, GitHub, Portfolio, Resume Drive link, and Notice Period in Quick Apply Vault.",
         "Generate tailored form answers, cover letters, and Gmail outreach messages.",
         "Practice CTC and notice-period replies in Incoming/Outgoing HR Call script tabs."
       ],
-      result: "Cuts job form-filling time drastically and keeps ready scripts for HR phone screenings."
+      result: "Cuts daily job-hunting and form-filling time drastically while keeping ready scripts for HR phone screenings."
     }
   },
   {
