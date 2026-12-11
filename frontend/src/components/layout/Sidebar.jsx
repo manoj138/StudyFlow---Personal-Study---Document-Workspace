@@ -31,7 +31,7 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
 
   return (
     <aside
-      className={`hidden lg:flex flex-col shrink-0 sticky top-[53px] h-[calc(100dvh-53px)] bg-[#0B0D12] border-r border-white/[0.08] transition-all duration-200 select-none ${
+      className={`hidden lg:flex flex-col shrink-0 sticky top-[53px] h-[calc(100dvh-53px)] bg-[#0B0D12] border-r border-white/[0.08] transition-all duration-200 select-none no-print print:hidden ${
         collapsed ? "w-[64px]" : "w-56"
       }`}
     >

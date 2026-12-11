@@ -1459,13 +1459,21 @@ export const SelfIntroPage = () => {
       {/* On-Demand Upload Resume PDF & ATS Sync Modal */}
       <Modal
         isOpen={uploadModalOpen}
-        onClose={() => setUploadModalOpen(false)}
+        onClose={() => {
+          setUploadModalOpen(false);
+          setErrorMsg("");
+        }}
         title="Upload Resume PDF"
         icon={UploadCloud}
         description="Generates simple, fluent & professional scripts directly from your real resume."
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleUploadSubmit} className="space-y-4">
+          {errorMsg && (
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              {errorMsg}
+            </div>
+          )}
           <label className="flex flex-col items-center justify-center border-2 border-dashed border-white/[0.12] hover:border-indigo-500/50 rounded-xl p-5 bg-[#08090C] cursor-pointer transition-colors text-center">
             <FileText size={24} className="text-indigo-400 mb-2" />
             {selectedFile ? (
@@ -1496,6 +1504,7 @@ export const SelfIntroPage = () => {
                   setSelectedFile(f);
                   setErrorMsg("");
                 }
+                e.target.value = "";
               }}
               className="hidden"
             />

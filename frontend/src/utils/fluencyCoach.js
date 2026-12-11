@@ -74,6 +74,7 @@ export const analyzeSpokenFluency = ({
   return {
     wordCount,
     wpm,
+    durationSec: Math.max(0, Math.round(durationSeconds || 0)),
     paceLabel,
     fillerCount,
     coveragePercent,

@@ -207,7 +207,7 @@ export const ApplyKitPage = () => {
   const [outgoingCallScripts, setOutgoingCallScripts] = useState([]);
   const [activePracticeCardId, setActivePracticeCardId] = useState("");
   const [practiceSpokenText, setPracticeSpokenText] = useState("");
-  const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
+  const [speakingAudioKey, setSpeakingAudioKey] = useState("");
 
   const {
     isListening,
@@ -511,20 +511,21 @@ export const ApplyKitPage = () => {
     }
   };
 
-  const handlePlayAudio = (text) => {
-    if (isSpeakingAudio) {
+  const handlePlayAudio = (key, text) => {
+    if (speakingAudioKey === key) {
       speechEngine.stop();
-      setIsSpeakingAudio(false);
+      setSpeakingAudioKey("");
       return;
     }
     if (!text) return;
+    speechEngine.stop();
     stopListening();
-    setIsSpeakingAudio(true);
+    setSpeakingAudioKey(key);
     speechEngine.speak(text, {
       rate: 0.94,
-      onStart: () => setIsSpeakingAudio(true),
-      onEnd: () => setIsSpeakingAudio(false),
-      onError: () => setIsSpeakingAudio(false)
+      onStart: () => setSpeakingAudioKey(key),
+      onEnd: () => setSpeakingAudioKey(""),
+      onError: () => setSpeakingAudioKey("")
     });
   };
 
@@ -534,7 +535,7 @@ export const ApplyKitPage = () => {
       return;
     }
     speechEngine.stop();
-    setIsSpeakingAudio(false);
+    setSpeakingAudioKey("");
     resetTranscript();
     setPracticeSpokenText("");
     setActivePracticeCardId(cardId);
@@ -594,7 +595,7 @@ export const ApplyKitPage = () => {
           onChange={(nextTab) => {
             speechEngine.stop();
             stopListening();
-            setIsSpeakingAudio(false);
+            setSpeakingAudioKey("");
             setActiveTab(nextTab);
           }}
         />
@@ -1420,16 +1421,16 @@ export const ApplyKitPage = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      icon={Volume2}
-                      onClick={() => handlePlayAudio(step.hrAsks)}
+                      icon={speakingAudioKey === `ask-${step.id}` ? VolumeX : Volume2}
+                      onClick={() => handlePlayAudio(`ask-${step.id}`, step.hrAsks)}
                     >
                       Hear HR Ask
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      icon={Volume2}
-                      onClick={() => handlePlayAudio(step.easyReply)}
+                      icon={speakingAudioKey === `reply-${step.id}` ? VolumeX : Volume2}
+                      onClick={() => handlePlayAudio(`reply-${step.id}`, step.easyReply)}
                     >
                       Hear Reply
                     </Button>
@@ -1516,10 +1517,10 @@ export const ApplyKitPage = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      icon={isSpeakingAudio ? VolumeX : Volume2}
-                      onClick={() => handlePlayAudio(item.script)}
+                      icon={speakingAudioKey === `out-${item.id}` ? VolumeX : Volume2}
+                      onClick={() => handlePlayAudio(`out-${item.id}`, item.script)}
                     >
-                      Listen
+                      {speakingAudioKey === `out-${item.id}` ? "Stop" : "Listen"}
                     </Button>
                     <Button
                       variant="outline"
@@ -1567,13 +1568,21 @@ export const ApplyKitPage = () => {
          ===================================================================== */}
       <Modal
         isOpen={showAppModal}
-        onClose={() => setShowAppModal(false)}
+        onClose={() => {
+          setShowAppModal(false);
+          setErrorMsg("");
+        }}
         title={editingAppId ? "Edit Job Application" : "Log New Job Application"}
         icon={ClipboardList}
         description="Save where & when you applied plus paste the entire Job Description into one box."
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveApplication} className="space-y-4">
+          {errorMsg && (
+            <div className="p-2.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              {errorMsg}
+            </div>
+          )}
           {!editingAppId &&
             appForm.companyName.trim().length >= 2 &&
             (() => {

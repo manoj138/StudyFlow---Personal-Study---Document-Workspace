@@ -15,9 +15,14 @@ export const registerUser = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
-    const cleanEmail = String(email || "").trim().toLowerCase();
-    if (!name || !cleanEmail || !password) {
-      return res.status(400).json({ success: false, error: "Please provide all required fields" });
+    const cleanName = typeof name === "string" ? name.trim() : "";
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const cleanPassword = typeof password === "string" ? password : "";
+    if (!cleanName || !cleanEmail || cleanPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: "Please provide valid name, email, and a password of at least 6 characters"
+      });
     }
 
     const userExists = await User.findOne({ email: cleanEmail });
@@ -26,9 +31,9 @@ export const registerUser = async (req, res, next) => {
     }
 
     const user = await User.create({
-      name: String(name).trim(),
+      name: cleanName,
       email: cleanEmail,
-      password
+      password: cleanPassword
     });
 
     if (user) {
@@ -58,8 +63,8 @@ export const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    const cleanEmail = String(email || "").trim().toLowerCase();
-    if (!cleanEmail || !password) {
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!cleanEmail || typeof password !== "string" || !password) {
       return res.status(400).json({ success: false, error: "Please provide email and password" });
     }
 

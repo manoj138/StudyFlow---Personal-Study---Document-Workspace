@@ -1,7 +1,9 @@
 import fs from "fs";
+import mongoose from "mongoose";
 import { ChallengeRoadmap } from "../models/ChallengeRoadmap.js";
 import { RoadmapFormatProfile } from "../models/RoadmapFormatProfile.js";
 import { Document } from "../models/Document.js";
+import { InterviewSet } from "../models/InterviewSet.js";
 import {
   ROADMAP_FILE_TYPE_FORMAT_PROMPTS,
   ROADMAP_VALID_FILE_TYPES
@@ -128,28 +130,22 @@ export const createFromFile = async (req, res, next) => {
     roadmap.recalculateProgress();
     await roadmap.save();
 
-    // Clean up temporary uploaded file
-    try {
-      if (tempFilePath && fs.existsSync(tempFilePath)) {
-        fs.unlinkSync(tempFilePath);
-      }
-    } catch (cleanupErr) {
-      console.warn("File cleanup non-fatal warning:", cleanupErr.message);
-    }
-
     res.status(201).json({
       success: true,
       message: `Created ${roadmap.durationDays}-Day Challenge from file successfully!`,
       roadmap
     });
   } catch (error) {
+    console.error("[Challenge Controller Error - createFromFile]:", error);
+    next(error);
+  } finally {
     if (tempFilePath && fs.existsSync(tempFilePath)) {
       try {
         fs.unlinkSync(tempFilePath);
-      } catch (err) {}
+      } catch (cleanupErr) {
+        console.warn("File cleanup non-fatal warning:", cleanupErr.message);
+      }
     }
-    console.error("[Challenge Controller - createFromFile]:", error);
-    next(error);
   }
 };
 
@@ -364,8 +360,28 @@ export const linkDayResource = async (req, res, next) => {
       return res.status(404).json({ success: false, error: `Day ${dayNumber} not found.` });
     }
 
-    if (linkedDocId !== undefined) day.linkedDocId = linkedDocId || null;
-    if (linkedInterviewSetId !== undefined) day.linkedInterviewSetId = linkedInterviewSetId || null;
+    if (linkedDocId !== undefined) {
+      if (!linkedDocId) {
+        day.linkedDocId = null;
+      } else if (!mongoose.Types.ObjectId.isValid(linkedDocId)) {
+        return res.status(400).json({ success: false, error: "Invalid linked document ID." });
+      } else {
+        const ownedDoc = await Document.findOne({ _id: linkedDocId, userId: req.user._id }).select("_id").lean();
+        if (!ownedDoc) return res.status(404).json({ success: false, error: "Linked document not found." });
+        day.linkedDocId = ownedDoc._id;
+      }
+    }
+    if (linkedInterviewSetId !== undefined) {
+      if (!linkedInterviewSetId) {
+        day.linkedInterviewSetId = null;
+      } else if (!mongoose.Types.ObjectId.isValid(linkedInterviewSetId)) {
+        return res.status(400).json({ success: false, error: "Invalid linked interview set ID." });
+      } else {
+        const ownedSet = await InterviewSet.findOne({ _id: linkedInterviewSetId, userId: req.user._id }).select("_id").lean();
+        if (!ownedSet) return res.status(404).json({ success: false, error: "Linked interview set not found." });
+        day.linkedInterviewSetId = ownedSet._id;
+      }
+    }
 
     await challenge.save();
     res.json({ success: true, challenge });
@@ -742,10 +758,11 @@ export const updateRoadmapFormatPrompt = async (req, res, next) => {
       return res.status(400).json({ success: false, error: "Prompt text cannot be empty." });
     }
 
-    let profile = await RoadmapFormatProfile.findOne({ userId: req.user._id });
-    if (!profile) {
-      profile = await RoadmapFormatProfile.create({ userId: req.user._id });
-    }
+    const profile = await RoadmapFormatProfile.findOneAndUpdate(
+      { userId: req.user._id },
+      { $setOnInsert: { userId: req.user._id } },
+      { new: true, upsert: true }
+    );
 
     profile.prompts[ft] = {
       promptText: String(promptText).trim(),

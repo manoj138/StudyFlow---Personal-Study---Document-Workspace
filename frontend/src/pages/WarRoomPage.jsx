@@ -192,7 +192,12 @@ export const WarRoomPage = () => {
       const remaining = briefings.filter((b) => b._id !== deleteTarget._id);
       setBriefings(remaining);
       if (active?._id === deleteTarget._id) {
-        setActive(remaining[0] || null);
+        speechEngine.stop();
+        setSpeakingKey("");
+        setTimerRunning(false);
+        const nextBrief = remaining[0] || null;
+        setActive(nextBrief);
+        setSecondsLeft((nextBrief?.minutesAvailable || 30) * 60);
       }
       setDeleteTarget(null);
       toast.success("Briefing deleted.");

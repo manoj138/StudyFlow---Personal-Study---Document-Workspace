@@ -1,8 +1,12 @@
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
+import mongoose from "mongoose";
 import { Document } from "../models/Document.js";
+import { Subject } from "../models/Subject.js";
 import { DocumentFormatProfile } from "../models/DocumentFormatProfile.js";
 import { ReadingProgress } from "../models/ReadingProgress.js";
+import { User } from "../models/User.js";
 import { Bookmark } from "../models/Bookmark.js";
 import { Highlight } from "../models/Highlight.js";
 import { Note } from "../models/Note.js";
@@ -14,6 +18,10 @@ import {
   FILE_TYPE_FORMAT_PROMPTS,
   VALID_FILE_TYPES
 } from "../data/documentFormatPresets.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BACKEND_ROOT = path.resolve(__dirname, "..");
 
 const looksLikeMarkdownNotes = (text = "") => {
   const trimmed = String(text || "").trim();
@@ -63,8 +71,12 @@ export const importYouTubeDocument = async (req, res, next) => {
       return res.status(400).json({ success: false, error: "YouTube URL is required" });
     }
 
-    if (!subjectId) {
-      return res.status(400).json({ success: false, error: "Subject ID is required" });
+    if (!subjectId || !mongoose.Types.ObjectId.isValid(subjectId)) {
+      return res.status(400).json({ success: false, error: "Valid Subject ID is required" });
+    }
+    const ownedYtSubject = await Subject.findOne({ _id: subjectId, userId: req.user._id }).select("_id").lean();
+    if (!ownedYtSubject) {
+      return res.status(404).json({ success: false, error: "Subject track not found" });
     }
 
     // Fetch YouTube Metadata (Video ID, Title, Thumbnail)
@@ -162,8 +174,18 @@ export const uploadDocument = async (req, res, next) => {
       customFormatPrompt = "",
       generateFlashcards = "false"
     } = req.body;
-    if (!subjectId) {
-      return res.status(400).json({ success: false, error: "Subject ID is required" });
+    if (!subjectId || !mongoose.Types.ObjectId.isValid(subjectId)) {
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        try { fs.unlinkSync(req.file.path); } catch {}
+      }
+      return res.status(400).json({ success: false, error: "Valid Subject ID is required" });
+    }
+    const ownedDocSubject = await Subject.findOne({ _id: subjectId, userId: req.user._id }).select("_id").lean();
+    if (!ownedDocSubject) {
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        try { fs.unlinkSync(req.file.path); } catch {}
+      }
+      return res.status(404).json({ success: false, error: "Subject track not found" });
     }
 
     const wantsFlashcards = generateFlashcards === true || generateFlashcards === "true";
@@ -231,6 +253,9 @@ export const uploadDocument = async (req, res, next) => {
       data: newDoc
     });
   } catch (error) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch {}
+    }
     next(error);
   }
 };
@@ -244,11 +269,15 @@ export const getDocuments = async (req, res, next) => {
     const query = { userId: req.user._id };
 
     if (subjectId) {
+      if (!mongoose.Types.ObjectId.isValid(subjectId)) {
+        return res.status(400).json({ success: false, error: "Invalid subjectId filter" });
+      }
       query.subjectId = subjectId;
     }
 
     if (search) {
-      query.title = { $regex: search, $options: "i" };
+      const safeSearch = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      query.title = { $regex: safeSearch, $options: "i" };
     }
 
     let sortOption = { createdAt: -1 };
@@ -313,7 +342,10 @@ export const getDocumentById = async (req, res, next) => {
       await document.save();
     }
 
-    // Auto-reparse uploaded file documents if old placeholder or broken code blocks exist
+    // Auto-reparse uploaded file documents ONLY when genuinely unparsed or broken legacy HTML exists
+    const codeBlockMatches = document.extractedText?.match(/<pre class="studyflow-code-block[\s\S]*?<\/pre>/g) || [];
+    const hasMarathiInsideCodeBlock = codeBlockMatches.some((blk) => /[\u0900-\u097F]/.test(blk));
+
     if (
       document.fileType !== "youtube" &&
       document.fileUrl &&
@@ -323,15 +355,19 @@ export const getDocumentById = async (req, res, next) => {
         document.extractedText.includes("<code>let</code>") ||
         document.extractedText.includes("<code>const</code>") ||
         document.extractedText.includes("<code>var</code>") ||
-        (document.extractedText.includes("studyflow-code-block") && /[\u0900-\u097F]/.test(document.extractedText)) ||
-        (document.extractedText.includes("↓") && !document.extractedText.includes("my-2.5 pl-4 flex items-center")) ||
+        hasMarathiInsideCodeBlock ||
         document.extractedText.includes('justify-center my-3') ||
         document.extractedText.includes('space-y-1 leading-relaxed"></div>') ||
         document.extractedText.includes('rounded-xl font-mono text-xs text-indigo-300 space-y-1 leading-relaxed"></div>'))
     ) {
-      const filePath = path.join(process.cwd(), document.fileUrl);
+      const cleanRelPath = document.fileUrl.replace(/^[/\\]+/, "");
+      const filePath = path.join(BACKEND_ROOT, cleanRelPath);
       if (fs.existsSync(filePath)) {
-        const processed = await processUploadedDocument(filePath, document.fileType);
+        const processed = await processUploadedDocument(filePath, document.fileType, {
+          formatPreset: document.formatPreset || "preserve_editorial",
+          customFormatPrompt: document.customFormatPrompt || "",
+          title: document.title
+        });
         document.extractedText = processed.extractedText;
         document.totalPages = processed.totalPages;
         document.toc = processed.toc;
@@ -371,9 +407,9 @@ export const deleteDocument = async (req, res, next) => {
     }
 
     // Delete local file if exists
-    if (document.fileUrl) {
-      const relativePath = document.fileUrl.replace(/^\//, "");
-      const filePath = path.join(process.cwd(), relativePath);
+    if (document.fileUrl && document.fileType !== "youtube") {
+      const relativePath = document.fileUrl.replace(/^[/\\]+/, "");
+      const filePath = path.join(BACKEND_ROOT, relativePath);
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
@@ -451,10 +487,11 @@ export const updateFormatPrompt = async (req, res, next) => {
       return res.status(400).json({ success: false, error: "Prompt text cannot be empty." });
     }
 
-    let profile = await DocumentFormatProfile.findOne({ userId: req.user._id });
-    if (!profile) {
-      profile = await DocumentFormatProfile.create({ userId: req.user._id });
-    }
+    const profile = await DocumentFormatProfile.findOneAndUpdate(
+      { userId: req.user._id },
+      { $setOnInsert: { userId: req.user._id } },
+      { new: true, upsert: true }
+    );
 
     profile.prompts[ft] = {
       promptText: String(promptText).trim(),
@@ -519,7 +556,7 @@ export const reformatDocument = async (req, res, next) => {
       : "preserve_editorial";
 
     const cleanFileRel = (document.fileUrl || "").replace(/^[/\\]+/, "");
-    const fullPath = cleanFileRel ? path.join(process.cwd(), cleanFileRel) : "";
+    const fullPath = cleanFileRel ? path.join(BACKEND_ROOT, cleanFileRel) : "";
 
     if (!document.rawSourceText && (!fullPath || !fs.existsSync(fullPath))) {
       return res.status(400).json({ success: false, error: "Original document file or raw text is unavailable for reformatting." });
@@ -624,13 +661,26 @@ export const toggleYouTubeChapter = async (req, res, next) => {
     const doneChapters = document.aiChapters.filter((c) => c.completed).length;
     const chapterPct = totalChapters > 0 ? Math.round((doneChapters / totalChapters) * 100) : 0;
 
-    let progress = await ReadingProgress.findOne({ userId: req.user._id, documentId: document._id });
-    if (!progress) {
-      progress = new ReadingProgress({ userId: req.user._id, documentId: document._id });
+    const progress = await ReadingProgress.findOneAndUpdate(
+      { userId: req.user._id, documentId: document._id },
+      {
+        $set: {
+          completionPercentage: chapterPct,
+          lastReadAt: new Date()
+        }
+      },
+      { new: true, upsert: true }
+    );
+
+    if (chapterPct >= 100) {
+      const completedCount = await ReadingProgress.countDocuments({
+        userId: req.user._id,
+        completionPercentage: { $gte: 100 }
+      });
+      await User.findByIdAndUpdate(req.user._id, {
+        $set: { "readingStats.documentsCompleted": completedCount }
+      });
     }
-    progress.completionPercentage = chapterPct;
-    progress.lastReadAt = new Date();
-    await progress.save();
 
     res.json({
       success: true,

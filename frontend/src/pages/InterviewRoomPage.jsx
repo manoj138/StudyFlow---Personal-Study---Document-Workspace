@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -81,6 +81,15 @@ export const InterviewRoomPage = () => {
 
   // Timed Mock Mode (90s per question)
   const [mockSecondsLeft, setMockSecondsLeft] = useState(90);
+  const autoAdvanceRef = useRef(null);
+  const statusTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    };
+  }, []);
 
   // Audio & Speech States
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
@@ -137,12 +146,15 @@ export const InterviewRoomPage = () => {
             )
           );
           setReviewStatusMsg(`✓ ${res.message}`);
-          setTimeout(() => setReviewStatusMsg(""), 3000);
+          if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+          statusTimerRef.current = setTimeout(() => setReviewStatusMsg(""), 3000);
           if (autoAdvance) {
-            setTimeout(() => {
-              if (currentIndex < questions.length - 1) {
-                setCurrentIndex((prev) => prev + 1);
-              }
+            if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+            const currIdxSnapshot = currentIndex;
+            autoAdvanceRef.current = setTimeout(() => {
+              setCurrentIndex((prev) =>
+                prev === currIdxSnapshot && prev < questions.length - 1 ? prev + 1 : prev
+              );
             }, 400);
           }
         }
@@ -287,16 +299,22 @@ export const InterviewRoomPage = () => {
 
   // Session duration & Timed Mock countdown timer
   useEffect(() => {
+    if (loading || sessionCompleted) return;
     const timer = setInterval(() => {
-      if (!sessionCompleted) {
-        setSessionDuration((prev) => prev + 1);
-        if (isMockRound) {
-          setMockSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-        }
+      setSessionDuration((prev) => prev + 1);
+      if (isMockRound) {
+        setMockSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [sessionCompleted, isMockRound]);
+  }, [loading, sessionCompleted, isMockRound]);
+
+  useEffect(() => {
+    if (isMockRound && !loading && !sessionCompleted && mockSecondsLeft === 0) {
+      toast.warning("Mock round time expired — saving your results.");
+      handleFinishSession();
+    }
+  }, [isMockRound, loading, sessionCompleted, mockSecondsLeft]);
 
   // Speech engine
   const speakCurrentQuestion = (text) => {
@@ -396,7 +414,11 @@ export const InterviewRoomPage = () => {
     setEvaluating(false);
     if (isMockRound && currentIndex < questions.length - 1) {
       toast.success(`Submitted (${finalScore}%). Moving to next question...`);
-      setTimeout(() => setCurrentIndex((prev) => prev + 1), 600);
+      if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+      const currIdxSnapshot = currentIndex;
+      autoAdvanceRef.current = setTimeout(() => {
+        setCurrentIndex((prev) => (prev === currIdxSnapshot && prev < questions.length - 1 ? prev + 1 : prev));
+      }, 600);
     }
   };
 

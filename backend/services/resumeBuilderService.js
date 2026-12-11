@@ -262,15 +262,20 @@ ${cleanText.slice(0, 7500)}
             visible: true
           }))
         : starter.projects,
-      education: Array.isArray(parsed.education) && parsed.education.length > 0
-        ? parsed.education.map((ed) => ({
-            degree: String(ed.degree || "").trim(),
-            institution: String(ed.institution || "").trim(),
-            year: String(ed.year || "").trim(),
-            score: String(ed.score || "").trim(),
-            visible: true
-          }))
-        : starter.education,
+      education: (() => {
+        const cleanedEdu = Array.isArray(parsed.education)
+          ? parsed.education
+              .map((ed) => ({
+                degree: String(ed?.degree || "").trim(),
+                institution: String(ed?.institution || "").trim(),
+                year: String(ed?.year || "").trim(),
+                score: String(ed?.score || "").trim(),
+                visible: true
+              }))
+              .filter((ed) => ed.degree)
+          : [];
+        return cleanedEdu.length > 0 ? cleanedEdu : starter.education;
+      })(),
       certifications: Array.isArray(parsed.certifications)
         ? parsed.certifications
             .map((c) => (typeof c === "string" ? { text: c.trim(), visible: true } : { text: String(c?.text || "").trim(), visible: true }))

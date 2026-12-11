@@ -10,6 +10,7 @@ import {
   regenerateYouTubeNotes
 } from "../services/documentService";
 import { SERVER_BASE_URL } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import {
   getBookmarks,
@@ -104,7 +105,16 @@ export const ReaderPage = () => {
   // Reader State
   const [currentPage, setCurrentPage] = useState(1);
   const [inputPageVal, setInputPageVal] = useState(1);
+  const { user } = useAuth();
+  const [readerTheme, setReaderTheme] = useState(() => user?.preferences?.theme || "dark");
+  const [editingHighlightNote, setEditingHighlightNote] = useState("");
   const [fontSize, setFontSize] = useState(16);
+
+  useEffect(() => {
+    if (user?.preferences?.theme) {
+      setReaderTheme(user.preferences.theme);
+    }
+  }, [user?.preferences?.theme]);
 
   // Annotation Data
   const [bookmarks, setBookmarks] = useState([]);
@@ -630,12 +640,13 @@ export const ReaderPage = () => {
     }
   };
 
-  const handleUpdateHighlightColor = async (newColor) => {
+  const handleUpdateHighlightColor = async (newColor, noteOverride) => {
     if (!editingHighlight) return;
     try {
+      const nextNote = noteOverride !== undefined ? noteOverride : (editingHighlightNote ?? editingHighlight.noteText ?? "");
       const res = await updateHighlight(editingHighlight._id, {
-        color: newColor,
-        noteText: editingHighlight.noteText || ""
+        color: newColor || editingHighlight.color || "yellow",
+        noteText: nextNote
       });
       if (res.success) {
         setHighlights((prev) =>
@@ -753,12 +764,24 @@ export const ReaderPage = () => {
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            {isYouTubeDoc ? "Full Video" : "Original PDF"}
+            {isYouTubeDoc ? "Full Video" : document.fileType === "pdf" ? "Original PDF" : "Original File"}
           </button>
         </div>
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {mode === "study" && (
+            <button
+              type="button"
+              onClick={() =>
+                setReaderTheme((prev) => (prev === "dark" ? "sepia" : prev === "sepia" ? "light" : "dark"))
+              }
+              title="Switch Reader Theme (Dark / Sepia / Light)"
+              className="hidden sm:inline-flex items-center h-7 px-2 rounded-md bg-[#08090C] border border-white/[0.08] text-[11px] font-mono text-zinc-300 hover:text-white cursor-pointer"
+            >
+              Theme: {readerTheme}
+            </button>
+          )}
           {mode === "study" && (
             <div className="hidden sm:flex items-center gap-1 bg-[#08090C] border border-white/[0.08] rounded-md px-2 py-0.5 text-xs font-mono">
               <button
@@ -1068,6 +1091,7 @@ export const ReaderPage = () => {
                     onClick={() => {
                       jumpToHighlight(h._id);
                       setEditingHighlight(h);
+                      setEditingHighlightNote(h.noteText || "");
                       closeSidebarOnMobile();
                     }}
                     className="p-3 rounded-md bg-[#0E1015] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer space-y-1.5 transition-colors"
@@ -1149,6 +1173,13 @@ export const ReaderPage = () => {
                       )}
                     </div>
                   )}
+                  <input
+                    type="text"
+                    placeholder="Note title (optional)..."
+                    value={newNoteTitle}
+                    onChange={(e) => setNewNoteTitle(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/[0.2]"
+                  />
                   <textarea
                     rows={2}
                     placeholder={isYouTubeDoc ? "Write a timestamped video note..." : "Write a personal study note..."}
@@ -1400,7 +1431,31 @@ export const ReaderPage = () => {
               <StudyReader
                 htmlContent={document.extractedText || document.content || ""}
                 highlights={highlights}
+                theme={readerTheme}
               />
+            ) : document.fileType !== "pdf" ? (
+              <div className="p-8 rounded-xl bg-[#0E1015] border border-white/[0.08] text-center space-y-3 max-w-lg mx-auto my-8">
+                <FileText size={28} className="text-indigo-400 mx-auto" />
+                <h4 className="text-sm font-semibold text-white">
+                  Original .{document.fileType || "file"} Source File
+                </h4>
+                <p className="text-xs text-zinc-400">
+                  Non-PDF files render cleanly in &quot;Study Reflow&quot; mode, or you can download the original file below.
+                </p>
+                <a
+                  href={
+                    document.fileUrl?.startsWith("http")
+                      ? document.fileUrl
+                      : `${SERVER_BASE_URL}${document.fileUrl?.startsWith("/") ? "" : "/"}${document.fileUrl || document.filePath || ""}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  download
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                >
+                  Download Original .{document.fileType || "file"}
+                </a>
+              </div>
             ) : (
               <div className="w-full space-y-2">
                 <div className="flex sm:hidden items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0E1015] border border-white/[0.08] text-xs">
@@ -1437,23 +1492,41 @@ export const ReaderPage = () => {
           {popoverPos && selectedText && (
             <div
               style={{ top: `${popoverPos.top}px`, left: `${popoverPos.left}px` }}
-              className="absolute z-50 -translate-x-1/2 p-1.5 rounded-lg bg-[#141720] border border-white/[0.12] shadow-2xl flex items-center gap-1.5 animate-in fade-in zoom-in-95"
+              className="absolute z-50 -translate-x-1/2 p-2 rounded-lg bg-[#141720] border border-white/[0.12] shadow-2xl space-y-2 animate-in fade-in zoom-in-95 min-w-[180px]"
             >
-              <div className="flex items-center gap-1 px-1">
-                {["yellow", "green", "blue", "pink"].map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => {
-                      setSelectedHighlightColor(color);
-                      handleAddHighlight(color);
-                    }}
-                    className={`w-5 h-5 rounded-full transition-transform hover:scale-125 ${
-                      color === "yellow" ? "bg-amber-400" : color === "green" ? "bg-emerald-400" : color === "blue" ? "bg-sky-400" : "bg-pink-400"
-                    }`}
-                  />
-                ))}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-1.5">
+                  {["yellow", "green", "blue", "pink"].map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => {
+                        setSelectedHighlightColor(color);
+                        handleAddHighlight(color);
+                      }}
+                      className={`w-5 h-5 rounded-full transition-transform hover:scale-125 cursor-pointer ${
+                        color === "yellow" ? "bg-amber-400" : color === "green" ? "bg-emerald-400" : color === "blue" ? "bg-sky-400" : "bg-pink-400"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNoteInput((prev) => !prev)}
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/[0.06] text-zinc-200 hover:bg-indigo-500/30 cursor-pointer"
+                >
+                  {showNoteInput ? "Hide Note" : "+ Note"}
+                </button>
               </div>
+              {showNoteInput && (
+                <input
+                  type="text"
+                  value={highlightNoteText}
+                  onChange={(e) => setHighlightNoteText(e.target.value)}
+                  placeholder="Optional note on highlight..."
+                  className="w-full px-2 py-1 rounded bg-[#08090C] border border-white/[0.1] text-[11px] text-white focus:outline-none"
+                />
+              )}
             </div>
           )}
         </div>
@@ -1570,6 +1643,73 @@ export const ReaderPage = () => {
             />
           )}
         </div>
+      </Modal>
+
+      {/* Edit Existing Highlight Modal */}
+      <Modal
+        isOpen={Boolean(editingHighlight)}
+        onClose={() => setEditingHighlight(null)}
+        title="Edit Highlight"
+        icon={Highlighter}
+        footer={
+          <div className="w-full flex items-center justify-between gap-2">
+            <Button
+              variant="danger"
+              size="sm"
+              icon={Trash2}
+              onClick={async () => {
+                if (!editingHighlight?._id) return;
+                await deleteHighlight(editingHighlight._id);
+                setHighlights((prev) => prev.filter((item) => item._id !== editingHighlight._id));
+                setEditingHighlight(null);
+              }}
+            >
+              Remove
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditingHighlight(null)}>
+                Close
+              </Button>
+              <Button
+                variant="indigo"
+                size="sm"
+                onClick={() => handleUpdateHighlightColor(editingHighlight?.color || "yellow", editingHighlightNote)}
+              >
+                Save Note
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        {editingHighlight && (
+          <div className="space-y-3">
+            <p className="p-3 rounded-md bg-[#08090C] border border-white/[0.08] text-xs italic text-zinc-300">
+              &quot;{editingHighlight.selectedText}&quot;
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono text-zinc-400">Color:</span>
+              {["yellow", "green", "blue", "pink"].map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => handleUpdateHighlightColor(color, editingHighlightNote)}
+                  className={`w-6 h-6 rounded-full cursor-pointer transition-transform ${
+                    editingHighlight.color === color ? "ring-2 ring-white scale-110" : "opacity-80 hover:opacity-100"
+                  } ${
+                    color === "yellow" ? "bg-amber-400" : color === "green" ? "bg-emerald-400" : color === "blue" ? "bg-sky-400" : "bg-pink-400"
+                  }`}
+                />
+              ))}
+            </div>
+            <input
+              type="text"
+              value={editingHighlightNote}
+              onChange={(e) => setEditingHighlightNote(e.target.value)}
+              placeholder="Add or edit highlight note..."
+              className="w-full px-3 py-2 rounded-md bg-[#08090C] border border-white/[0.1] text-xs text-white focus:outline-none"
+            />
+          </div>
+        )}
       </Modal>
     </div>
   );

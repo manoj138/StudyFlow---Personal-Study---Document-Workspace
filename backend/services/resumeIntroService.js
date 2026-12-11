@@ -396,23 +396,47 @@ ${truncatedResume}
     return {
       extractedProfile: { ...fallback.extractedProfile, ...(aiResult.extractedProfile || {}) },
       scripts: { ...fallback.scripts, ...(aiResult.scripts || {}) },
-      projectPitches: Array.isArray(aiResult.projectPitches) && aiResult.projectPitches.length > 0
-        ? aiResult.projectPitches
-        : fallback.projectPitches,
-      crossQuestions: Array.isArray(aiResult.crossQuestions) && aiResult.crossQuestions.length > 0
-        ? aiResult.crossQuestions.map((q) => ({
-            ...q,
-            keywords: Array.isArray(q.keywords) && q.keywords.length > 0 ? q.keywords : extractKeywordsHeuristic(q.answer, 4),
-            difficulty: ["easy", "medium", "hard"].includes(q.difficulty) ? q.difficulty : "medium"
-          }))
-        : fallback.crossQuestions,
-      hrQuestions: Array.isArray(aiResult.hrQuestions) && aiResult.hrQuestions.length > 0
-        ? aiResult.hrQuestions.map((q) => ({
-            ...q,
-            keywords: Array.isArray(q.keywords) && q.keywords.length > 0 ? q.keywords : extractKeywordsHeuristic(q.answer, 4),
-            difficulty: ["easy", "medium", "hard"].includes(q.difficulty) ? q.difficulty : "easy"
-          }))
-        : fallback.hrQuestions,
+      projectPitches: (() => {
+        const cleaned = Array.isArray(aiResult.projectPitches)
+          ? aiResult.projectPitches
+              .map((p) => ({
+                name: String(p?.name || "").trim(),
+                techStack: Array.isArray(p?.techStack) ? p.techStack.map((t) => String(t).trim()).filter(Boolean) : [],
+                pitch60s: String(p?.pitch60s || "").trim(),
+                marathiSummary: String(p?.marathiSummary || "").trim()
+              }))
+              .filter((p) => p.name && p.pitch60s)
+          : [];
+        return cleaned.length > 0 ? cleaned : fallback.projectPitches;
+      })(),
+      crossQuestions: (() => {
+        const cleaned = Array.isArray(aiResult.crossQuestions)
+          ? aiResult.crossQuestions
+              .map((q) => ({
+                question: String(q?.question || "").trim(),
+                answer: String(q?.answer || "").trim(),
+                marathiExplanation: String(q?.marathiExplanation || "").trim(),
+                keywords: Array.isArray(q?.keywords) && q.keywords.length > 0 ? q.keywords : extractKeywordsHeuristic(q?.answer || "", 4),
+                difficulty: ["easy", "medium", "hard"].includes(q?.difficulty) ? q.difficulty : "medium"
+              }))
+              .filter((q) => q.question && q.answer)
+          : [];
+        return cleaned.length > 0 ? cleaned : fallback.crossQuestions;
+      })(),
+      hrQuestions: (() => {
+        const cleaned = Array.isArray(aiResult.hrQuestions)
+          ? aiResult.hrQuestions
+              .map((q) => ({
+                question: String(q?.question || "").trim(),
+                answer: String(q?.answer || "").trim(),
+                marathiExplanation: String(q?.marathiExplanation || "").trim(),
+                keywords: Array.isArray(q?.keywords) && q.keywords.length > 0 ? q.keywords : extractKeywordsHeuristic(q?.answer || "", 4),
+                difficulty: ["easy", "medium", "hard"].includes(q?.difficulty) ? q.difficulty : "easy"
+              }))
+              .filter((q) => q.question && q.answer)
+          : [];
+        return cleaned.length > 0 ? cleaned : fallback.hrQuestions;
+      })(),
       atsAudit: aiResult.atsAudit?.improvements?.length ? aiResult.atsAudit : fallback.atsAudit,
       outreach: aiResult.outreach?.coldEmail ? { ...fallback.outreach, ...aiResult.outreach } : fallback.outreach
     };

@@ -88,6 +88,38 @@ const moveArrayItem = (arr, index, delta) => {
   return next;
 };
 
+const SkillGroupInput = ({ skills = [], onChangeSkills }) => {
+  const [text, setText] = useState(() => (skills || []).join(", "));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setText((skills || []).join(", "));
+    }
+  }, [skills, focused]);
+
+  return (
+    <input
+      type="text"
+      value={text}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        const cleaned = text.split(",").map((s) => s.trim()).filter(Boolean);
+        setText(cleaned.join(", "));
+        onChangeSkills(cleaned);
+      }}
+      onChange={(e) => {
+        const val = e.target.value;
+        setText(val);
+        onChangeSkills(val.split(",").map((s) => s.trim()).filter(Boolean));
+      }}
+      placeholder="Comma-separated skills: React.js, TypeScript, Tailwind CSS"
+      className="w-full h-8 bg-[#0E1015] border border-white/[0.1] rounded px-2.5 text-xs text-zinc-200"
+    />
+  );
+};
+
 export const ResumeBuilderPage = () => {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1047,24 +1079,15 @@ export const ResumeBuilderPage = () => {
                           </div>
                         </div>
 
-                        <input
-                          type="text"
-                          value={(group.skills || []).join(", ")}
-                          onChange={(e) =>
+                        <SkillGroupInput
+                          skills={group.skills || []}
+                          onChangeSkills={(nextSkills) =>
                             updateDraft((p) => {
                               const list = [...p.skillGroups];
-                              list[idx] = {
-                                ...list[idx],
-                                skills: e.target.value
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .filter(Boolean)
-                              };
+                              list[idx] = { ...list[idx], skills: nextSkills };
                               return { ...p, skillGroups: list };
                             })
                           }
-                          placeholder="Comma-separated skills: React.js, TypeScript, Tailwind CSS"
-                          className="w-full h-8 bg-[#0E1015] border border-white/[0.1] rounded px-2.5 text-xs text-zinc-200"
                         />
                       </div>
                     ))}

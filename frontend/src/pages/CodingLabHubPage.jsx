@@ -277,10 +277,11 @@ export const CodingLabHubPage = () => {
         setUploadFile(null);
         setUploadMdText("");
         setNewUploadStackName("");
-        const nextStackId = res.stackId || (!creatingNew ? uploadStackId : "all");
-        if (res.stackId) {
-          setUploadStackId(res.stackId);
-          setVibeStackId((prev) => prev || res.stackId);
+        const createdStackId = res.stack?.id || res.stackId;
+        const nextStackId = createdStackId || (!creatingNew ? uploadStackId : "all");
+        if (createdStackId) {
+          setUploadStackId(createdStackId);
+          setVibeStackId((prev) => prev || createdStackId);
         }
         setSelectedStackId(nextStackId);
         setPage(1);
@@ -1009,7 +1010,10 @@ export const CodingLabHubPage = () => {
       {/* Bulk Upload .md Tasks Modal */}
       <Modal
         isOpen={showUploadModal}
-        onClose={() => setShowUploadModal(false)}
+        onClose={() => {
+          setShowUploadModal(false);
+          setUploadFile(null);
+        }}
         title="Upload .md Tasks Into Stack"
         icon={Upload}
         description="Import 1 to 500+ tasks from a Markdown (.md) file in under 1 second."
@@ -1052,11 +1056,8 @@ export const CodingLabHubPage = () => {
                 value={newUploadStackLang}
                 onChange={(e) => setNewUploadStackLang(e.target.value)}
                 options={[
-                  { value: "javascript", label: "JavaScript" },
-                  { value: "typescript", label: "TypeScript" },
-                  { value: "python", label: "Python" },
-                  { value: "sql", label: "SQL" },
-                  { value: "other", label: "Other" }
+                  { value: "javascript", label: "JavaScript / JSX / Node / MongoDB" },
+                  { value: "typescript", label: "TypeScript (Auto-transpiled in Arena)" }
                 ]}
               />
             </div>
@@ -1065,19 +1066,30 @@ export const CodingLabHubPage = () => {
           <div className="border border-dashed border-zinc-800 rounded-lg p-5 text-center bg-[#08090C] relative hover:border-indigo-500/40 transition-colors">
             <input
               type="file"
-              accept=".md,.txt"
+              accept=".md,.markdown,.txt"
               onChange={(e) => {
                 if (e.target.files?.[0]) setUploadFile(e.target.files[0]);
+                e.target.value = "";
               }}
               className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
             />
             {uploadFile ? (
-              <div className="space-y-1">
+              <div className="space-y-1.5 relative z-10">
                 <CheckCircle2 size={22} className="text-emerald-400 mx-auto" />
                 <div className="text-xs font-semibold text-zinc-100">{uploadFile.name}</div>
                 <div className="text-[10px] font-mono text-zinc-500">
                   {(uploadFile.size / 1024).toFixed(1)} KB ready to import
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setUploadFile(null);
+                  }}
+                  className="text-[11px] font-mono text-rose-400 hover:text-rose-300 underline cursor-pointer"
+                >
+                  Clear file &amp; paste Markdown instead
+                </button>
               </div>
             ) : (
               <div className="space-y-1.5">

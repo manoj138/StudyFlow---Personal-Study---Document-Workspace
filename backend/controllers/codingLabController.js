@@ -101,6 +101,12 @@ export const importMarkdown = async (req, res, next) => {
 
     let rawMarkdown = String(mdText || "");
     if (req.file && fs.existsSync(req.file.path)) {
+      if (!/\.(md|markdown|txt)$/i.test(req.file.originalname || "")) {
+        return res.status(400).json({
+          success: false,
+          error: "Please upload a .md or .txt file (PDF/DOCX files are not valid Markdown task files)."
+        });
+      }
       rawMarkdown = fs.readFileSync(req.file.path, "utf-8");
     }
 

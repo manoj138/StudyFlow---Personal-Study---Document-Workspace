@@ -1,10 +1,13 @@
 import http from "http";
 import dotenv from "dotenv";
+dotenv.config();
+
+import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { Server as SocketIOServer } from "socket.io";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
-
-dotenv.config();
+import { Document } from "./models/Document.js";
 
 // Connect MongoDB Database
 connectDB();
@@ -20,12 +23,31 @@ const io = new SocketIOServer(server, {
   }
 });
 
+io.use((socket, next) => {
+  const rawToken = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.split(" ")[1];
+  if (!rawToken) return next();
+  try {
+    const decoded = jwt.verify(rawToken, process.env.JWT_SECRET || "studyflow_secret");
+    socket.userId = decoded.id;
+  } catch {
+    // Allow unauthenticated room avoidance inside join_document
+  }
+  return next();
+});
+
 io.on("connection", (socket) => {
   console.log(`[Socket.IO] Client connected: ${socket.id}`);
 
-  socket.on("join_document", (documentId) => {
-    socket.join(`doc_${documentId}`);
-    console.log(`[Socket.IO] Client ${socket.id} joined document room: doc_${documentId}`);
+  socket.on("join_document", async (documentId) => {
+    if (!socket.userId || !mongoose.Types.ObjectId.isValid(documentId)) return;
+    try {
+      const owned = await Document.findOne({ _id: documentId, userId: socket.userId }).select("_id").lean();
+      if (!owned) return;
+      socket.join(`doc_${documentId}`);
+      console.log(`[Socket.IO] Client ${socket.id} joined document room: doc_${documentId}`);
+    } catch {
+      // ignore invalid join attempt
+    }
   });
 
   socket.on("disconnect", () => {

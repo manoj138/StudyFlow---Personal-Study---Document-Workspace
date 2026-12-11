@@ -32,7 +32,6 @@ import {
   Crown
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { Modal } from "../components/common/Modal";
 import { getDailySprint } from "../services/interviewService";
 import { getChallenges } from "../services/challengeService";
 import { getDailyPolisherContext } from "../services/englishPolisherService";
@@ -51,6 +50,7 @@ import {
   CardContent,
   Badge,
   MetricCard,
+  Modal,
   PageHeader,
   ProgressBar
 } from "../components/ui";
@@ -88,7 +88,6 @@ export const DashboardPage = () => {
   const [newSubjectName, setNewSubjectName] = useState("");
   const [newSubjectDesc, setNewSubjectDesc] = useState("");
   const [newSubjectColor, setNewSubjectColor] = useState("#6366F1");
-  const [newSubjectIcon, setNewSubjectIcon] = useState("BookOpen");
   const [showSubjectModal, setShowSubjectModal] = useState(false);
 
   useEffect(() => {
@@ -196,21 +195,21 @@ export const DashboardPage = () => {
 
     try {
       const res = await API.post("/subjects", {
-        name: newSubjectName,
-        description: newSubjectDesc,
+        name: newSubjectName.trim(),
+        description: newSubjectDesc.trim(),
         color: newSubjectColor,
-        icon: newSubjectIcon
+        icon: "BookOpen"
       });
       if (res.data.success) {
         setSubjects([res.data.data, ...subjects]);
         setNewSubjectName("");
         setNewSubjectDesc("");
         setNewSubjectColor("#6366F1");
-        setNewSubjectIcon("BookOpen");
         setShowSubjectModal(false);
+        toast.success("Study track created!");
       }
     } catch (err) {
-      console.error("Failed to create subject:", err);
+      toast.error(err.response?.data?.error || "Could not create study track.");
     }
   };
 

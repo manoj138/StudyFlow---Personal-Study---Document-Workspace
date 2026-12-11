@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { InterviewSet } from "../models/InterviewSet.js";
 import { SelfIntro } from "../models/SelfIntro.js";
@@ -111,7 +112,7 @@ export const gatherUserWeakQuestions = async (userId, jdKeywords = [], limit = 5
  */
 export const gatherProjectAndDocContext = async (userId, selfIntroId, jdKeywords = []) => {
   let introDoc = null;
-  if (selfIntroId) {
+  if (selfIntroId && mongoose.Types.ObjectId.isValid(selfIntroId)) {
     introDoc = await SelfIntro.findOne({ _id: selfIntroId, userId }).lean();
   }
   if (!introDoc) {
@@ -264,8 +265,9 @@ export const buildWarRoomBriefing = async ({
   if (apiKey && jobDescription.trim().length >= 20) {
     const modelsToTry = [
       "gemini-flash-latest",
-      "gemini-flash-lite-latest",
-      "gemini-3.5-flash"
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+      "gemini-flash-lite-latest"
     ];
     const genAI = new GoogleGenerativeAI(apiKey);
     const projectSummary = (introDoc?.projectPitches || [])
@@ -311,15 +313,33 @@ export const buildWarRoomBriefing = async ({
       try {
         const model = genAI.getGenerativeModel({ model: modelName });
         const result = await model.generateContent(prompt);
-        const cleanJson = result.response.text().replace(/```json/g, "").replace(/```/g, "").trim();
+        const cleanJson = result.response.text().replace(/```json/gi, "").replace(/```/g, "").trim();
         const parsed = JSON.parse(cleanJson);
 
         if (parsed.openingHook?.script30s) openingHook = parsed.openingHook;
         if (Array.isArray(parsed.trapQuestions) && parsed.trapQuestions.length > 0) {
-          trapQuestions = parsed.trapQuestions.slice(0, 5);
+          const validTraps = parsed.trapQuestions
+            .map((t) => ({
+              question: String(t?.question || "").trim(),
+              crispAnswer: String(t?.crispAnswer || "").trim(),
+              avoidMistake: String(t?.avoidMistake || "").trim(),
+              marathiHint: String(t?.marathiHint || "").trim()
+            }))
+            .filter((t) => t.question && t.crispAnswer)
+            .slice(0, 5);
+          if (validTraps.length > 0) trapQuestions = validTraps;
         }
         if (Array.isArray(parsed.projectDefense) && parsed.projectDefense.length > 0) {
-          projectDefense = parsed.projectDefense.slice(0, 3);
+          const validDefense = parsed.projectDefense
+            .map((p) => ({
+              projectName: String(p?.projectName || "").trim(),
+              pitch: String(p?.pitch || "").trim(),
+              toughCrossQuestion: String(p?.toughCrossQuestion || "").trim(),
+              suggestedAnswer: String(p?.suggestedAnswer || "").trim()
+            }))
+            .filter((p) => p.projectName && p.pitch)
+            .slice(0, 3);
+          if (validDefense.length > 0) projectDefense = validDefense;
         }
         if (Array.isArray(parsed.questionsToAskHr) && parsed.questionsToAskHr.length > 0) {
           questionsToAskHr = parsed.questionsToAskHr.slice(0, 4);

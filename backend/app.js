@@ -46,10 +46,10 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === "production") {
+      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== "production" || !process.env.CORS_ORIGIN) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error("CORS origin not allowed"));
       }
     },
     credentials: true
@@ -106,6 +106,11 @@ app.use("/api/coding-lab", codingLabRoutes);
 // Serve frontend static build files from backend/dist
 const distPath = path.join(__dirname, "dist");
 app.use(express.static(distPath));
+
+// Catch-all JSON 404 for unknown API paths
+app.use("/api/*", (req, res) => {
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.originalUrl}` });
+});
 
 // Catch-all wildcard route for SPA client-side routing
 app.get("*", (req, res, next) => {

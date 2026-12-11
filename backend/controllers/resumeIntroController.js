@@ -145,10 +145,18 @@ export const updateIntro = async (req, res, next) => {
     if (title !== undefined) selfIntro.title = String(title).trim() || selfIntro.title;
     if (targetRole !== undefined) selfIntro.targetRole = String(targetRole).trim() || selfIntro.targetRole;
     if (scripts && typeof scripts === "object") {
-      selfIntro.scripts = { ...selfIntro.scripts.toObject(), ...scripts };
+      const nextScripts = selfIntro.scripts ? selfIntro.scripts.toObject() : {};
+      for (const k of ["short30s", "standard60s", "detailed90s", "simpleMarathi"]) {
+        if (typeof scripts[k] === "string") nextScripts[k] = scripts[k];
+      }
+      selfIntro.scripts = nextScripts;
     }
     if (outreach && typeof outreach === "object") {
-      selfIntro.outreach = { ...selfIntro.outreach.toObject(), ...outreach };
+      const nextOutreach = selfIntro.outreach ? selfIntro.outreach.toObject() : {};
+      for (const k of ["headline", "linkedinAbout", "coldEmail", "referralDm"]) {
+        if (typeof outreach[k] === "string") nextOutreach[k] = outreach[k];
+      }
+      selfIntro.outreach = nextOutreach;
     }
 
     await selfIntro.save();

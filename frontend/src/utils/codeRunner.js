@@ -125,33 +125,14 @@ export const executeJavaScript = (code, timeoutMs = 3000) => {
   });
 };
 
-function executeInFallbackSandbox(code, startTime, resolve) {
-  const logs = [];
-  const fakeConsole = {
-    log: (...args) => logs.push({ type: "log", text: args.map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ") }),
-    warn: (...args) => logs.push({ type: "warn", text: args.map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ") }),
-    error: (...args) => logs.push({ type: "error", text: args.map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ") })
-  };
-
-  try {
-    const runner = new Function("console", code);
-    const result = runner(fakeConsole);
-    const duration = Math.round(performance.now() - startTime);
-    resolve({
-      logs,
-      result: result !== undefined ? String(result) : null,
-      error: null,
-      executionTimeMs: duration
-    });
-  } catch (err) {
-    const duration = Math.round(performance.now() - startTime);
-    resolve({
-      logs,
-      result: null,
-      error: err.name + ": " + err.message,
-      executionTimeMs: duration
-    });
-  }
+function executeInFallbackSandbox(_code, startTime, resolve) {
+  const duration = Math.round(performance.now() - startTime);
+  resolve({
+    logs: [],
+    result: null,
+    error: "Isolated Web Worker sandbox could not be initialized in this browser.",
+    executionTimeMs: duration
+  });
 }
 
 /**
@@ -171,7 +152,7 @@ export function stripTypeScriptSyntax(source = "") {
     }
   );
 
-  code = code.replace(/(?:^|\n)\s*(?:export\s+)?interface\s+[A-Za-z_$][\w$]*(?:<[^>{}]*>)?(?:\s+extends\s+[^{]+)?\s*\{[\s\S]*?\n\s*\}/g, "\n");
+  code = code.replace(/(?:^|\n)\s*(?:export\s+)?interface\s+[A-Za-z_$][\w$]*(?:<[^>{}]*>)?(?:\s+extends\s+[^{]+)?\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, "\n");
   code = code.replace(/(?:^|\n)\s*(?:export\s+)?type\s+[A-Za-z_$][\w$]*(?:<[^>]*>)?\s*=[^;]+;/g, "\n");
 
   const findMatching = (str, startIdx, openCh, closeCh) => {
@@ -569,11 +550,12 @@ export const runDrillTests = (userCode, testSuiteCode, { track = "javascript", l
 
     const startTime = performance.now();
     const isTs = language === "typescript" || track === "typescript";
-    const runnableUserCode = isTs
-      ? stripTypeScriptSyntax(userCode)
-      : userCode
-          .replace(/^\s*export\s+default\s+/gm, "")
-          .replace(/^\s*export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, "");
+    const cleanedImports = userCode
+      .replace(/^\s*import\s+[\s\S]*?(?:from\s+["'][^"']+["']|["'][^"']+["']);?\s*$/gm, "")
+      .replace(/^\s*export\s+\{[^}]*\};?\s*$/gm, "")
+      .replace(/^\s*export\s+default\s+/gm, "")
+      .replace(/^\s*export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b|interface\b|type\b)/gm, "");
+    const runnableUserCode = isTs ? stripTypeScriptSyntax(cleanedImports) : cleanedImports;
 
     const workerScript = `
       ${DRILL_WORKER_RUNTIME}

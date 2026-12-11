@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
   Mic,
@@ -110,6 +110,7 @@ export const EnglishPolisherPage = () => {
   const [repeatTranscript, setRepeatTranscript] = useState("");
   const [shadowStage, setShadowStage] = useState("idle"); // idle | listening_ai | beat | speaking
   const [shadowBeat, setShadowBeat] = useState(3);
+  const shadowTimerRef = useRef(null);
 
   const {
     isListening,
@@ -134,6 +135,7 @@ export const EnglishPolisherPage = () => {
     loadContext(topicOffset);
     return () => {
       speechEngine.stop();
+      if (shadowTimerRef.current) clearInterval(shadowTimerRef.current);
     };
   }, [topicOffset]);
 
@@ -192,14 +194,16 @@ export const EnglishPolisherPage = () => {
     setActiveMicTarget("repeat");
 
     const startBeatCountdown = () => {
+      if (shadowTimerRef.current) clearInterval(shadowTimerRef.current);
       setIsSpeaking(false);
       setShadowStage("beat");
       setShadowBeat(3);
       let count = 3;
-      const timer = setInterval(() => {
+      shadowTimerRef.current = setInterval(() => {
         count -= 1;
         if (count <= 0) {
-          clearInterval(timer);
+          clearInterval(shadowTimerRef.current);
+          shadowTimerRef.current = null;
           setShadowStage("speaking");
           startListening();
         } else {

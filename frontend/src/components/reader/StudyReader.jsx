@@ -36,7 +36,14 @@ const applyHighlightsToHtml = (htmlContent, highlights = []) => {
   return result;
 };
 
-export const StudyReader = ({ htmlContent = "", highlights = [] }) => {
+export const StudyReader = ({ htmlContent = "", highlights = [], theme = "dark" }) => {
+  const proseThemeClass =
+    theme === "light"
+      ? "bg-[#FAF9F6] text-zinc-900 rounded-xl p-5 sm:p-8 border border-zinc-200 prose prose-zinc"
+      : theme === "sepia"
+      ? "bg-[#F4ECD8] text-[#3B2F1E] rounded-xl p-5 sm:p-8 border border-[#D8C7A8] prose prose-stone"
+      : "prose dark:prose-invert text-zinc-200";
+
   if (!htmlContent) {
     return (
       <div className="py-16 text-center space-y-2 border border-dashed border-white/[0.08] rounded-xl p-8 bg-[#0E1015]/60">
@@ -100,7 +107,7 @@ export const StudyReader = ({ htmlContent = "", highlights = [] }) => {
   }
 
   return (
-    <div className="prose dark:prose-invert max-w-none min-w-0 w-full overflow-x-hidden text-zinc-200 font-sans space-y-4">
+    <div className={`max-w-none min-w-0 w-full overflow-x-hidden font-sans space-y-4 ${proseThemeClass}`}>
       {parts.map((part, index) => {
         if (part.type === "code") {
           return (

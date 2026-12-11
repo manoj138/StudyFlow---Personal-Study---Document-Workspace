@@ -8,6 +8,21 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
  * and synthesizes AI study notes, chapters, and revision flashcards via Google Gemini AI.
  */
 
+const escapeHtml = (str = "") =>
+  String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const sanitizeDeepArticle = (html = "") =>
+  String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|style|link|meta)[\s\S]*?>[\s\S]*?<\/\1>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "");
+
 export const formatSecondsToTimestamp = (totalSeconds = 0) => {
   const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const hrs = Math.floor(sec / 3600);
@@ -161,7 +176,7 @@ export const buildYouTubeNotesHtml = ({
 }) => {
   return `
     <h2 class="text-2xl font-extrabold text-white mt-6 mb-4 border-b border-white/[0.08] pb-3 tracking-tight">
-      🎬 ${title} — Video Study Notes
+      🎬 ${escapeHtml(title)} — Video Study Notes
     </h2>
 
     <div class="my-4 p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-zinc-200 shadow-md">
@@ -177,16 +192,16 @@ export const buildYouTubeNotesHtml = ({
           ${hasRealTranscript ? "Transcript-Backed AI Notes" : "Topic-Synthesized Notes"}
         </span>
       </div>
-      <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed font-sans">${aiSummary}</p>
+      <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed font-sans">${escapeHtml(aiSummary)}</p>
     </div>
 
-    ${aiDeepArticle || ""}
+    ${sanitizeDeepArticle(aiDeepArticle)}
 
     <h3 class="text-lg font-bold text-indigo-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
       <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 📌 Key Study Takeaways
     </h3>
     <ul class="list-disc list-inside space-y-2.5 my-3 text-zinc-300 text-sm pl-2">
-      ${aiKeyPoints.map((pt) => `<li class="leading-relaxed"><strong class="font-semibold text-zinc-100">${pt}</strong></li>`).join("")}
+      ${aiKeyPoints.map((pt) => `<li class="leading-relaxed"><strong class="font-semibold text-zinc-100">${escapeHtml(pt)}</strong></li>`).join("")}
     </ul>
 
     <h3 class="text-lg font-bold text-purple-300 mt-8 mb-3 tracking-tight flex items-center gap-2">
@@ -196,15 +211,15 @@ export const buildYouTubeNotesHtml = ({
       ${aiChapters
         .map((ch) => {
           const sec = typeof ch.seconds === "number" ? ch.seconds : parseTimestampToSeconds(ch.timestamp);
-          const label = ch.timestamp || formatSecondsToTimestamp(sec);
+          const label = escapeHtml(ch.timestamp || formatSecondsToTimestamp(sec));
           return `
         <div class="p-3.5 bg-[#0E1015] border border-white/[0.08] rounded-xl flex items-start gap-3">
           <button type="button" data-yt-seconds="${sec}" class="yt-timestamp-jump px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-300 font-mono text-xs font-bold shrink-0 cursor-pointer transition-colors" title="Jump video to ${label}">
             ▶ ${label}
           </button>
           <div class="min-w-0">
-            <h4 class="text-xs font-bold text-white mb-0.5">${ch.title}</h4>
-            <p class="text-xs text-zinc-400">${ch.description || ""}</p>
+            <h4 class="text-xs font-bold text-white mb-0.5">${escapeHtml(ch.title)}</h4>
+            <p class="text-xs text-zinc-400">${escapeHtml(ch.description || "")}</p>
           </div>
         </div>
       `;
@@ -223,8 +238,8 @@ export const buildYouTubeNotesHtml = ({
           <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs">
             <span>Card #${idx + 1}</span>
           </div>
-          <p class="text-xs sm:text-sm font-semibold text-white">Q: ${fc.question}</p>
-          <p class="text-xs sm:text-sm text-zinc-300">A: ${fc.answer}</p>
+          <p class="text-xs sm:text-sm font-semibold text-white">Q: ${escapeHtml(fc.question)}</p>
+          <p class="text-xs sm:text-sm text-zinc-300">A: ${escapeHtml(fc.answer)}</p>
         </div>
       `
         )
@@ -257,10 +272,9 @@ export const generateYouTubeAINotes = async (title, videoId, options = {}) => {
   if (apiKey) {
     const modelsToTry = [
       "gemini-flash-latest",
-      "gemini-3.5-flash-lite",
-      "gemini-flash-lite-latest",
-      "gemini-3.8-flash",
-      "gemini-3.5-flash"
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+      "gemini-flash-lite-latest"
     ];
 
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -307,7 +321,7 @@ export const generateYouTubeAINotes = async (title, videoId, options = {}) => {
         const result = await model.generateContent(prompt);
         const textResponse = result.response.text();
 
-        const cleanJsonStr = textResponse.replace(/```json/g, "").replace(/```/g, "").trim();
+        const cleanJsonStr = textResponse.replace(/```json/gi, "").replace(/```/g, "").trim();
         const parsed = JSON.parse(cleanJsonStr);
 
         if (parsed.summary) aiSummary = parsed.summary;

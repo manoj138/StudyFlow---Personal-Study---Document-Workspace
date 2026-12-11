@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -60,6 +60,7 @@ export const ChallengeViewPage = () => {
   const [newTaskText, setNewTaskText] = useState("");
   const [editingTask, setEditingTask] = useState(null); // { dayNumber, taskId, text }
   const [editingDayTitle, setEditingDayTitle] = useState(null); // { dayNumber, title }
+  const savingInlineRef = useRef(false);
   const [noteModalDay, setNoteModalDay] = useState(null);
   const [noteDraft, setNoteDraft] = useState("");
 
@@ -251,10 +252,12 @@ export const ChallengeViewPage = () => {
   };
 
   const handleSaveTaskEdit = async () => {
+    if (savingInlineRef.current) return;
     if (!editingTask?.text?.trim() || !challenge?._id) {
       setEditingTask(null);
       return;
     }
+    savingInlineRef.current = true;
     try {
       const res = await updateDayDetails(challenge._id, editingTask.dayNumber, {
         taskId: editingTask.taskId,
@@ -267,15 +270,18 @@ export const ChallengeViewPage = () => {
     } catch {
       toast.error("Could not update task.");
     } finally {
+      savingInlineRef.current = false;
       setEditingTask(null);
     }
   };
 
   const handleSaveDayTitle = async () => {
+    if (savingInlineRef.current) return;
     if (!editingDayTitle?.title?.trim() || !challenge?._id) {
       setEditingDayTitle(null);
       return;
     }
+    savingInlineRef.current = true;
     try {
       const res = await updateDayDetails(challenge._id, editingDayTitle.dayNumber, {
         title: editingDayTitle.title.trim()
@@ -287,6 +293,7 @@ export const ChallengeViewPage = () => {
     } catch {
       toast.error("Could not update day title.");
     } finally {
+      savingInlineRef.current = false;
       setEditingDayTitle(null);
     }
   };
@@ -685,7 +692,7 @@ export const ChallengeViewPage = () => {
                       <button
                         type="button"
                         onClick={() => setEditingDayTitle({ dayNumber: day.dayNumber, title: cleanDayTitle })}
-                        className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-white p-0.5 print:hidden cursor-pointer"
+                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 text-zinc-400 hover:text-white p-0.5 print:hidden cursor-pointer"
                         title="Edit Day Title"
                       >
                         <Edit3 size={10} />
@@ -746,7 +753,7 @@ export const ChallengeViewPage = () => {
                             <span className="text-[11.5px] leading-snug break-words">{task.text}</span>
                           </div>
 
-                          <div className="flex items-center gap-0.5 opacity-0 group-hover/task:opacity-100 shrink-0 print:hidden">
+                          <div className="flex items-center gap-0.5 opacity-70 sm:opacity-0 sm:group-hover/task:opacity-100 focus-within:opacity-100 shrink-0 print:hidden">
                             <button
                               type="button"
                               onClick={(e) => {

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { ReadingProgress } from "../models/ReadingProgress.js";
 import { Document } from "../models/Document.js";
 import { User } from "../models/User.js";
@@ -7,6 +8,9 @@ import { User } from "../models/User.js";
 // @access  Private
 export const getProgress = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.documentId)) {
+      return res.status(400).json({ success: false, error: "Invalid document ID" });
+    }
     const progress = await ReadingProgress.findOne({
       userId: req.user._id,
       documentId: req.params.documentId
@@ -36,7 +40,11 @@ export const updateProgress = async (req, res, next) => {
     } = req.body;
     const documentId = req.params.documentId;
 
-    const doc = await Document.findById(documentId);
+    if (!mongoose.Types.ObjectId.isValid(documentId)) {
+      return res.status(400).json({ success: false, error: "Invalid document ID" });
+    }
+
+    const doc = await Document.findOne({ _id: documentId, userId: req.user._id });
     if (!doc) {
       return res.status(404).json({ success: false, error: "Document not found" });
     }
@@ -45,17 +53,14 @@ export const updateProgress = async (req, res, next) => {
     const pageNum = Math.min(Math.max(1, currentPage || 1), totalPages);
     let completionPercentage = Math.round((pageNum / totalPages) * 100);
 
-    let progress = await ReadingProgress.findOne({
-      userId: req.user._id,
-      documentId
-    });
+    let progress = await ReadingProgress.findOneAndUpdate(
+      { userId: req.user._id, documentId },
+      { $setOnInsert: { userId: req.user._id, documentId } },
+      { new: true, upsert: true }
+    );
 
-    if (!progress) {
-      progress = new ReadingProgress({
-        userId: req.user._id,
-        documentId
-      });
-    }
+    const prevCompletion = progress.completionPercentage || 0;
+    const prevMinutesBucket = Math.floor((progress.totalTimeSpentSeconds || 0) / 60);
 
     progress.currentPage = pageNum;
     if (scrollPositionRatio !== undefined) {
@@ -82,20 +87,38 @@ export const updateProgress = async (req, res, next) => {
       }
     }
 
-    progress.completionPercentage = completionPercentage;
+    progress.completionPercentage = Math.max(prevCompletion, completionPercentage);
     progress.lastReadAt = new Date();
 
-    if (timeSpentIncrementSeconds) {
-      progress.totalTimeSpentSeconds += timeSpentIncrementSeconds;
-      
-      // Update global user stats
-      await User.findByIdAndUpdate(req.user._id, {
-        $inc: { "readingStats.totalReadingTimeMinutes": Math.round(timeSpentIncrementSeconds / 60) },
-        $set: { "readingStats.lastActiveDate": new Date() }
-      });
+    const safeIncrement =
+      typeof timeSpentIncrementSeconds === "number" && timeSpentIncrementSeconds > 0
+        ? Math.min(3600, Math.floor(timeSpentIncrementSeconds))
+        : 0;
+
+    if (safeIncrement > 0) {
+      progress.totalTimeSpentSeconds += safeIncrement;
     }
 
     await progress.save();
+
+    const newMinutesBucket = Math.floor((progress.totalTimeSpentSeconds || 0) / 60);
+    const deltaMinutes = Math.max(0, newMinutesBucket - prevMinutesBucket);
+
+    const userUpdate = {
+      $set: { "readingStats.lastActiveDate": new Date() }
+    };
+    if (deltaMinutes > 0) {
+      userUpdate.$inc = { "readingStats.totalReadingTimeMinutes": deltaMinutes };
+    }
+    if (prevCompletion < 100 && progress.completionPercentage >= 100) {
+      const completedCount = await ReadingProgress.countDocuments({
+        userId: req.user._id,
+        completionPercentage: { $gte: 100 }
+      });
+      userUpdate.$set["readingStats.documentsCompleted"] = completedCount;
+    }
+
+    await User.findByIdAndUpdate(req.user._id, userUpdate);
 
     res.json({ success: true, data: progress });
   } catch (error) {

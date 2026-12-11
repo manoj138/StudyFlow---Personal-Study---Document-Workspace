@@ -268,20 +268,40 @@ ${canonicalText.slice(0, 22000)}`;
  * tables, blockquotes, task lists, and links into a beautiful distraction-free editorial layout.
  */
 
+const escapeInlineHtml = (text = "") =>
+  String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
 // Inline formatting parser: links, code, bold, italic, strikethrough, interactive demo buttons
 const applyInlineFormatting = (str) => {
   if (!str) return "";
 
-  // Protect inline `code` spans first so bold/italic/underscore rules never alter code inside backticks
+  // Protect inline `code` spans first (with escaped HTML inside) so markdown rules never corrupt code
   const inlineCodeTokens = [];
-  let out = str
-    .replace(/(?:उदा\.\s*:?\s*)?`?(?:Click Me|Click Me!)`?/gi, '<span class="studyflow-demo-btn">Click Me</span>')
-    .replace(/`([^`]+)`/g, (_, code) => {
+  let out = String(str)
+    .replace(/(?:उदा\.\s*:?\s*)?`?(?:Click Me|Click Me!)`?/gi, () => {
       const idx = inlineCodeTokens.length;
-      inlineCodeTokens.push(`<code class="studyflow-inline-code">${code}</code>`);
+      inlineCodeTokens.push('<span class="studyflow-demo-btn">Click Me</span>');
       return `<<<INLINE_CODE_${idx}>>>`;
     })
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium transition-colors">$1</a>')
+    .replace(/`([^`]+)`/g, (_, code) => {
+      const idx = inlineCodeTokens.length;
+      inlineCodeTokens.push(`<code class="studyflow-inline-code">${escapeInlineHtml(code)}</code>`);
+      return `<<<INLINE_CODE_${idx}>>>`;
+    });
+
+  // Escape any remaining HTML outside code tokens before applying Markdown formatting
+  out = escapeInlineHtml(out)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawUrl) => {
+      const trimmedUrl = rawUrl.trim();
+      if (!/^(?:https?:\/\/|mailto:|\/|#)/i.test(trimmedUrl)) {
+        return `${label} (${trimmedUrl})`;
+      }
+      return `<a href="${trimmedUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium transition-colors">${label}</a>`;
+    })
     .replace(/(\*\*|__)(.*?)\1/g, '<strong class="font-bold text-slate-900 dark:text-white">$2</strong>')
     .replace(/\*([^*\n]+)\*/g, '<em class="italic text-slate-800 dark:text-slate-200">$1</em>')
     .replace(/(^|\s)_([^_\n]+)_(\s|$|[.,!?;:])/g, '$1<em class="italic text-slate-800 dark:text-slate-200">$2</em>$3')

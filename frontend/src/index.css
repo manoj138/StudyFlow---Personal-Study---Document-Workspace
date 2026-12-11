@@ -288,6 +288,24 @@ code.studyflow-inline-code,
   border-radius: 0.125rem !important;
 }
 
+/* 3D Flashcard Flip Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
 /* 1-Page ATS Resume Native Vector PDF Print Styles */
 @page {
   size: A4 portrait;
@@ -308,6 +326,7 @@ code.studyflow-inline-code,
   }
 
   header,
+  aside,
   .no-print {
     display: none !important;
   }

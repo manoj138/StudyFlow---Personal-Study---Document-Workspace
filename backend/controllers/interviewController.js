@@ -1,5 +1,6 @@
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import { InterviewSet } from "../models/InterviewSet.js";
 import { Document } from "../models/Document.js";
 import {
@@ -8,6 +9,10 @@ import {
   evaluateAnswerWithAI,
   sanitizeExtractedQuestions
 } from "../services/interviewService.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BACKEND_ROOT = path.resolve(__dirname, "..");
 
 /**
  * Create Interview Set from pasted / raw text
@@ -101,6 +106,14 @@ export const createFromFile = async (req, res, next) => {
   } catch (error) {
     console.error("[Interview Controller Error - createFromFile]:", error);
     next(error);
+  } finally {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch {
+        // ignore temp cleanup errors
+      }
+    }
   }
 };
 
@@ -121,7 +134,7 @@ export const createFromDocument = async (req, res, next) => {
     const document = await Document.findOne({
       _id: documentId,
       userId: req.user._id
-    });
+    }).populate("subjectId", "title");
 
     if (!document) {
       return res.status(404).json({
@@ -134,7 +147,7 @@ export const createFromDocument = async (req, res, next) => {
     let rawText = "";
     if (document.fileUrl) {
       const cleanPath = document.fileUrl.replace(/^[/\\]+/, "");
-      const fullPath = path.resolve(process.cwd(), cleanPath);
+      const fullPath = path.resolve(BACKEND_ROOT, cleanPath);
       if (fs.existsSync(fullPath)) {
         rawText = await extractTextFromFile(fullPath);
       }
@@ -142,7 +155,6 @@ export const createFromDocument = async (req, res, next) => {
 
     // If file cannot be read directly, use extracted text if stored or fallback
     if (!rawText && document.extractedText) {
-      // Strip html tags from extractedText
       rawText = document.extractedText.replace(/<[^>]*>/g, " ");
     }
 
@@ -153,10 +165,16 @@ export const createFromDocument = async (req, res, next) => {
       });
     }
 
-    const finalTitle = title ? title.trim() : `Interview: ${document.title}`;
-    const finalTopic = topic ? topic.trim() : (document.subjectTitle || "General");
+    const finalTitle = String(title || "").trim() || `Interview: ${document.title}`;
+    const finalTopic = String(topic || "").trim() || document.subjectId?.title || "General";
 
     const questions = await extractQuestionsWithAI(rawText, finalTopic);
+    if (!questions || questions.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "Could not detect any interview questions in this document."
+      });
+    }
 
     const interviewSet = await InterviewSet.create({
       userId: req.user._id,
@@ -261,7 +279,10 @@ export const getInterviewSetById = async (req, res, next) => {
 
     if (hasDirtyQuestions) {
       console.log(`[Interview Set Auto-Repair] Sanitizing question set: ${interviewSet.title}`);
-      const sanitized = sanitizeExtractedQuestions(interviewSet.questions, interviewSet.topic);
+      const plainQuestions = interviewSet.questions.map((q) =>
+        typeof q.toObject === "function" ? q.toObject() : q
+      );
+      const sanitized = sanitizeExtractedQuestions(plainQuestions, interviewSet.topic);
       if (sanitized.length > 0) {
         interviewSet.questions = sanitized;
         await interviewSet.save();
@@ -620,12 +641,13 @@ export const getDailySprint = async (req, res, next) => {
  */
 export const seedMernCurriculum = async (req, res, next) => {
   try {
-    const filePath = path.resolve(process.cwd(), "data/MERN_Stack_Complete_Interview_QA.md");
+    const filePath = path.resolve(BACKEND_ROOT, "data/MERN_Stack_Complete_Interview_QA.md");
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ success: false, error: "MERN curriculum file not found." });
     }
 
-    const content = fs.readFileSync(filePath, "utf-8");
+    const rawContent = fs.readFileSync(filePath, "utf-8");
+    const content = rawContent.replace(/^>.*$/gm, "");
 
     // Check if user already has seeded MERN sets
     const existing = await InterviewSet.findOne({

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { ApplyProfile } from "../models/ApplyProfile.js";
 import { SelfIntro } from "../models/SelfIntro.js";
 import { ResumeDoc } from "../models/ResumeDoc.js";
@@ -29,21 +30,27 @@ const getOrInitApplyProfile = async (user) => {
   }
 
   const ctx = buildCandidateContext({ vault: {}, selfIntro: latestIntro, user });
-  const created = await ApplyProfile.create({
-    userId: user._id,
-    vault: {
-      fullName: ctx.name,
-      email: ctx.email,
-      location: ctx.location,
-      degree: ctx.degree,
-      experienceSummary: ctx.experience,
-      skillsSummary: ctx.skills,
-      projectHighlight: ctx.project,
-      noticePeriod: ctx.noticePeriod,
-      relocation: ctx.relocation
+  const created = await ApplyProfile.findOneAndUpdate(
+    { userId: user._id },
+    {
+      $setOnInsert: {
+        userId: user._id,
+        vault: {
+          fullName: ctx.name,
+          email: ctx.email,
+          location: ctx.location,
+          degree: ctx.degree,
+          experienceSummary: ctx.experience,
+          skillsSummary: ctx.skills,
+          projectHighlight: ctx.project,
+          noticePeriod: ctx.noticePeriod,
+          relocation: ctx.relocation
+        },
+        savedItems: []
+      }
     },
-    savedItems: []
-  });
+    { new: true, upsert: true }
+  );
 
   return { applyProfile: created, latestIntro };
 };
@@ -100,7 +107,7 @@ export const updateApplyVault = async (req, res, next) => {
 
     for (const key of allowedFields) {
       if (vault[key] !== undefined) {
-        applyProfile.vault[key] = String(vault[key]).trim();
+        applyProfile.vault[key] = vault[key] === null ? "" : String(vault[key]).trim();
       }
     }
 
@@ -140,7 +147,8 @@ export const generateApplyOutput = async (req, res, next) => {
       jobDescription = ""
     } = req.body;
 
-    if (type === "form_answer" && !String(formQuestion || "").trim()) {
+    const safeType = ["form_answer", "cover_letter", "hr_email"].includes(type) ? type : "form_answer";
+    if (safeType === "form_answer" && !String(formQuestion || "").trim()) {
       return res.status(400).json({
         success: false,
         error: "Please enter or choose the application form question."
@@ -335,7 +343,7 @@ export const createJobApplication = async (req, res, next) => {
 
     let resolvedResumeId = null;
     let resolvedResumeTitle = String(resumeTitle || "").trim();
-    if (resumeId) {
+    if (resumeId && mongoose.Types.ObjectId.isValid(resumeId)) {
       const ownedResume = await ResumeDoc.findOne({ _id: resumeId, userId: req.user._id }).select("title targetRole").lean();
       if (ownedResume) {
         resolvedResumeId = ownedResume._id;
@@ -437,7 +445,7 @@ export const updateJobApplication = async (req, res, next) => {
     if (status !== undefined && APPLICATION_STATUSES.includes(status)) existing.status = status;
     if (notes !== undefined) existing.notes = String(notes || "").trim();
     if (resumeId !== undefined) {
-      if (!resumeId) {
+      if (!resumeId || !mongoose.Types.ObjectId.isValid(resumeId)) {
         existing.resumeId = null;
         existing.resumeTitle = String(resumeTitle || "").trim();
       } else {

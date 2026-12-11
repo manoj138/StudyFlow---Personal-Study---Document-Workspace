@@ -319,7 +319,8 @@ export const sanitizeExtractedQuestions = (questions = [], defaultTopic = "Gener
   const sanitized = [];
 
   for (let i = 0; i < questions.length; i++) {
-    const item = questions[i];
+    const rawItem = questions[i];
+    const item = typeof rawItem?.toObject === "function" ? rawItem.toObject() : rawItem;
     let q = String(item.question || "").trim();
     let a = String(item.answer || "").trim();
 

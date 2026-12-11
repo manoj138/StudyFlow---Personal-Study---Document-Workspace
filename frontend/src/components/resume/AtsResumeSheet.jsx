@@ -72,7 +72,7 @@ const renderHighlightedText = (text = "", highlightKeywords = []) => {
   const escaped = cleanKws
     .sort((a, b) => b.length - a.length)
     .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+  const regex = new RegExp(`(?<![A-Za-z0-9])(${escaped.join("|")})(?![A-Za-z0-9])`, "gi");
   const parts = str.split(regex);
   return parts.map((part, idx) =>
     idx % 2 === 1 ? (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   getDocuments,
@@ -229,6 +229,14 @@ export const LibraryPage = () => {
     }
   };
 
+  const uploadCloseTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (uploadCloseTimerRef.current) clearTimeout(uploadCloseTimerRef.current);
+    };
+  }, []);
+
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
@@ -236,10 +244,9 @@ export const LibraryPage = () => {
       const droppedFile = e.dataTransfer.files[0];
       setFile(droppedFile);
       syncPromptTabFromFile(droppedFile);
-      if (!title) {
-        const nameWithoutExt = droppedFile.name.replace(/\.[^/.]+$/, "");
-        setTitle(nameWithoutExt);
-      }
+      const nameWithoutExt = droppedFile.name.replace(/\.[^/.]+$/, "");
+      setTitle(nameWithoutExt);
+      setUploadError("");
     }
   };
 
@@ -248,11 +255,11 @@ export const LibraryPage = () => {
       const selectedFile = e.target.files[0];
       setFile(selectedFile);
       syncPromptTabFromFile(selectedFile);
-      if (!title) {
-        const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, "");
-        setTitle(nameWithoutExt);
-      }
+      const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, "");
+      setTitle(nameWithoutExt);
+      setUploadError("");
     }
+    e.target.value = "";
   };
 
   const handleUploadSubmit = async (e) => {
@@ -285,7 +292,8 @@ export const LibraryPage = () => {
       clearInterval(progressInterval);
       setUploadProgress(100);
       toast.success("Document uploaded & parsed cleanly!");
-      setTimeout(() => {
+      if (uploadCloseTimerRef.current) clearTimeout(uploadCloseTimerRef.current);
+      uploadCloseTimerRef.current = setTimeout(() => {
         setShowUploadModal(false);
         setFile(null);
         setTitle("");
@@ -664,7 +672,12 @@ export const LibraryPage = () => {
       {/* Upload Document Modal */}
       <Modal
         isOpen={showUploadModal}
-        onClose={() => setShowUploadModal(false)}
+        onClose={() => {
+          setShowUploadModal(false);
+          setFile(null);
+          setTitle("");
+          setUploadError("");
+        }}
         title="Upload Study Document"
         icon={CloudUpload}
         description="PDF, DOCX, TXT, or MD study notes"
@@ -699,14 +712,25 @@ export const LibraryPage = () => {
               />
 
               {file ? (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 relative z-20">
                   <CheckCircle2 size={24} className="text-emerald-400 mx-auto" />
                   <div className="text-xs font-semibold text-zinc-100 truncate max-w-xs mx-auto">
                     {file.name}
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-500">
+                  <div className="text-[10px] font-mono text-zinc-500">
                     {(file.size / (1024 * 1024)).toFixed(2)} MB
-                  </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFile(null);
+                      setTitle("");
+                    }}
+                    className="text-[11px] font-mono text-rose-400 hover:text-rose-300 underline cursor-pointer"
+                  >
+                    Clear file
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2">
