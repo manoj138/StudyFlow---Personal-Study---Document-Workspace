@@ -25,7 +25,6 @@ import {
 import { getCalmDrillPack, submitCalmCoachSession } from "../services/calmCoachService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
-import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -560,7 +559,7 @@ export const CalmInterviewPage = () => {
   const currentBreathPhase = BREATH_PHASES[breathPhaseIdx];
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       <PageHeader
         breadcrumb="STUDYFLOW // CALM INTERVIEW COACH"
         title="Calm Interview Coach (Anti-Panic Studio)"
@@ -577,8 +576,6 @@ export const CalmInterviewPage = () => {
           </Button>
         }
       />
-
-      {!focusMode && <InterviewJourneyBar activeStep="calm" />}
 
       {/* Metrics Strip */}
       {!focusMode && (

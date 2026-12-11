@@ -199,7 +199,7 @@ export const ProfilePage = () => {
   ];
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1440px] mx-auto font-sans">
       <PageHeader
         breadcrumb="STUDYFLOW // PROFILE & TROPHY CABINET"
         title="Developer Profile & Prizes"

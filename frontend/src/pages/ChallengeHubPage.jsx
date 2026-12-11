@@ -167,7 +167,7 @@ export const ChallengeHubPage = () => {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       <PageHeader
         breadcrumb="STUDYFLOW // STUDY ROADMAPS"
         title="Study Challenge & Roadmap Hub"

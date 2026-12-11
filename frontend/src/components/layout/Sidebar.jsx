@@ -1,72 +1,13 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
-  BookOpen,
-  CalendarCheck,
-  RotateCcw,
-  Mic,
-  FileText,
-  Sparkles,
-  Shield,
-  Briefcase,
-  Zap,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Flame,
-  Terminal,
-  Code2,
-  ClipboardList,
-  Trophy,
   HelpCircle
 } from "lucide-react";
 import { Kbd } from "../ui";
-
-const SIDEBAR_GROUPS = [
-  {
-    title: "Workspace",
-    items: [
-      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, iconClass: "text-zinc-300" },
-      { to: "/profile", label: "Profile & Prizes", icon: Trophy, iconClass: "text-amber-400" },
-      { to: "/help", label: "Help & Guide", icon: HelpCircle, iconClass: "text-cyan-400" }
-    ]
-  },
-  {
-    title: "Interview Prep",
-    items: [
-      { to: "/interview/sprint", label: "Due-Only Sprint", icon: Zap, iconClass: "text-amber-400" },
-      { to: "/interview", label: "Tech Q&A Hub", icon: Mic, iconClass: "text-indigo-400", exact: true },
-      { to: "/self-intro", label: "Self-Intro Studio", icon: FileText, iconClass: "text-emerald-400" },
-      { to: "/english-polisher", label: "English Coach", icon: Sparkles, iconClass: "text-cyan-400" },
-      { to: "/calm-interview", label: "Calm Coach", icon: Shield, iconClass: "text-rose-400" },
-      { to: "/war-room", label: "War-Room", icon: Flame, iconClass: "text-orange-400" },
-      { to: "/resume-builder", label: "ATS Resume", icon: FileText, iconClass: "text-amber-300" }
-    ]
-  },
-  {
-    title: "Coding Lab",
-    items: [
-      { to: "/coding-lab", label: "Daily 15m Arena", icon: Terminal, iconClass: "text-emerald-400", matchPrefix: "/coding-lab", excludeSearch: "tab=vibe" },
-      { to: "/coding-lab?tab=vibe", label: "Vibe-to-Practice", icon: Code2, iconClass: "text-indigo-400" }
-    ]
-  },
-  {
-    title: "Study",
-    items: [
-      { to: "/library", label: "Library", icon: BookOpen, iconClass: "text-emerald-400" },
-      { to: "/challenge", label: "Roadmap", icon: CalendarCheck, iconClass: "text-amber-400", matchPrefix: "/challenge" },
-      { to: "/revision", label: "Revision", icon: RotateCcw, iconClass: "text-sky-400" }
-    ]
-  },
-  {
-    title: "Career",
-    items: [
-      { to: "/apply-kit?tab=tracker", label: "Job Tracker", icon: ClipboardList, iconClass: "text-emerald-400" },
-      { to: "/apply-kit", label: "Apply Kit", icon: Briefcase, iconClass: "text-sky-400", excludeSearch: "tab=tracker" }
-    ]
-  }
-];
+import { NAV_GROUPS, isNavItemActive } from "../../config/navigation";
 
 export const Sidebar = ({ onOpenCommandPalette }) => {
   const location = useLocation();
@@ -86,19 +27,6 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
     } catch {
       // ignore storage errors
     }
-  };
-
-  const isItemActive = (item) => {
-    if (item.to.includes("?")) {
-      return `${location.pathname}${location.search}` === item.to;
-    }
-    if (item.excludeSearch && location.search.includes(item.excludeSearch)) {
-      return false;
-    }
-    if (item.exact) return location.pathname === item.to;
-    if (location.pathname === item.to) return true;
-    if (item.matchPrefix && location.pathname.startsWith(item.matchPrefix)) return true;
-    return false;
   };
 
   return (
@@ -125,10 +53,10 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
         </button>
       </div>
 
-      {/* Navigation Groups */}
+      {/* Unified Navigation Groups */}
       <nav className="flex-1 overflow-y-auto p-2 space-y-4">
-        {SIDEBAR_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.id} className="space-y-1">
             {!collapsed && (
               <div className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                 {group.title}
@@ -137,7 +65,7 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = isItemActive(item);
+                const active = isNavItemActive(item, location);
                 return (
                   <Link
                     key={item.to}
@@ -161,8 +89,23 @@ export const Sidebar = ({ onOpenCommandPalette }) => {
         ))}
       </nav>
 
-      {/* Collapse Toggle Footer */}
-      <div className="p-2 border-t border-white/[0.06]">
+      {/* Footer Utilities: Help & Collapse */}
+      <div className="p-2 border-t border-white/[0.06] space-y-1">
+        <Link
+          to="/help"
+          title={collapsed ? "Help & Guide" : undefined}
+          className={`w-full h-8 rounded-md text-xs flex items-center transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-2 px-2.5"
+          } ${
+            location.pathname === "/help"
+              ? "bg-cyan-500/15 text-cyan-200 border border-cyan-500/35 font-semibold"
+              : "text-zinc-400 hover:text-cyan-300 hover:bg-white/[0.04]"
+          }`}
+        >
+          <HelpCircle size={14} className="text-cyan-400 shrink-0" />
+          {!collapsed && <span className="truncate">Help &amp; Guide</span>}
+        </Link>
+
         <button
           type="button"
           onClick={toggleCollapse}

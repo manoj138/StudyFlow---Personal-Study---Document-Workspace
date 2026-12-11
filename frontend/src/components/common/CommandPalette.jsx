@@ -27,22 +27,22 @@ import { getInterviewSets } from "../../services/interviewService";
 import { Kbd } from "../ui";
 
 const QUICK_ROUTES = [
-  { label: "Dashboard Cockpit", sub: "Overview & daily 3-step routine", to: "/dashboard", icon: LayoutDashboard, group: "Pages" },
-  { label: "Profile & Prizes", sub: "Bronze, Silver, Gold & Platinum trophies", to: "/profile", icon: Trophy, group: "Pages" },
-  { label: "Help & User Guide", sub: "Marathi + English manual for every feature", to: "/help", icon: HelpCircle, group: "Pages" },
-  { label: "Today's Due-Only Sprint", sub: "Cross-set active recall due queue", to: "/interview/sprint", icon: Zap, group: "Interview Prep" },
-  { label: "Technical Interview Hub", sub: "250+ MERN questions & mock rounds", to: "/interview", icon: Mic, group: "Interview Prep" },
-  { label: "Self-Intro Studio", sub: "Resume scripts, teleprompter & JD match", to: "/self-intro", icon: Sparkles, group: "Interview Prep" },
-  { label: "English Fluency Coach", sub: "Daily 50 topics & shadowing", to: "/english-polisher", icon: Sparkles, group: "Interview Prep" },
-  { label: "Calm Interview Coach", sub: "5s anti-freeze & 3-Q pressure sim", to: "/calm-interview", icon: Shield, group: "Interview Prep" },
-  { label: "Emergency War-Room", sub: "15-min pre-call sheet & JD traps", to: "/war-room", icon: Flame, group: "Interview Prep" },
-  { label: "ATS Resume Builder", sub: "1-page role clones & PDF export", to: "/resume-builder", icon: FileText, group: "Interview Prep" },
+  { label: "Dashboard Cockpit", sub: "Daily control room & quick progress", to: "/dashboard", icon: LayoutDashboard, group: "Workspace" },
+  { label: "Profile & Prizes", sub: "Bronze, Silver, Gold & Platinum trophies", to: "/profile", icon: Trophy, group: "Workspace" },
+  { label: "Help & User Guide", sub: "Marathi + English manual for every feature", to: "/help", icon: HelpCircle, group: "Workspace" },
+  { label: "Coding Lab — Daily 15m Arena", sub: "No-AI manual MERN coding & .md tasks", to: "/coding-lab", icon: Terminal, group: "Coding" },
+  { label: "Vibe-to-Practice Converter", sub: "Convert AI code snippets into manual drills", to: "/coding-lab?tab=vibe", icon: Code2, group: "Coding" },
+  { label: "Today's Due-Only Sprint", sub: "Cross-set active recall due queue", to: "/interview/sprint", icon: Zap, group: "Interview & Speaking" },
+  { label: "Tech Q&A Hub", sub: "250+ MERN questions & mock rounds", to: "/interview", icon: Mic, group: "Interview & Speaking" },
+  { label: "Self-Intro Studio", sub: "Resume scripts, teleprompter & project pitches", to: "/self-intro", icon: Sparkles, group: "Interview & Speaking" },
+  { label: "English Fluency Coach", sub: "Daily 50 topics & sentence polisher", to: "/english-polisher", icon: Sparkles, group: "Interview & Speaking" },
+  { label: "Calm Interview Coach", sub: "5s anti-freeze & 3-Q pressure sim", to: "/calm-interview", icon: Shield, group: "Interview & Speaking" },
+  { label: "Emergency War-Room", sub: "15-min pre-call sheet & JD traps", to: "/war-room", icon: Flame, group: "Interview & Speaking" },
+  { label: "ATS Resume Studio", sub: "1-page clones, Audit, Portal Sync & .docx", to: "/resume-builder", icon: FileText, group: "Career" },
   { label: "Job Application Tracker", sub: "Log applied jobs, platforms & raw JDs", to: "/apply-kit?tab=tracker", icon: ClipboardList, group: "Career" },
-  { label: "Job Apply Kit & HR Calls", sub: "Quick vault, emails & call scripts", to: "/apply-kit", icon: Briefcase, group: "Career" },
-  { label: "Coding Lab — Daily 15m Arena", sub: "No-AI manual MERN coding & bug hunts", to: "/coding-lab", icon: Terminal, group: "Coding Lab" },
-  { label: "Vibe-to-Practice Converter", sub: "Convert AI code snippets into manual drills", to: "/coding-lab?tab=vibe", icon: Code2, group: "Coding Lab" },
+  { label: "Apply Kit Vault & HR Calls", sub: "1-click links, emails & call scripts", to: "/apply-kit?tab=vault", icon: Briefcase, group: "Career" },
   { label: "Document Library", sub: "PDFs, notes & YouTube study docs", to: "/library", icon: BookOpen, group: "Study" },
-  { label: "Study Roadmaps", sub: "Daily challenges & progress tracking", to: "/challenge", icon: CalendarCheck, group: "Study" },
+  { label: "Study Roadmaps", sub: "Daily challenges & streak tracking", to: "/challenge", icon: CalendarCheck, group: "Study" },
   { label: "Revision Center", sub: "Spaced repetition queue", to: "/revision", icon: RotateCcw, group: "Study" }
 ];
 

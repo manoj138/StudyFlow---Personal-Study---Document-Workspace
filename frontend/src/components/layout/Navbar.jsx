@@ -8,111 +8,13 @@ import {
   X,
   ChevronRight,
   ChevronDown,
-  Mic,
-  BookOpen,
   LayoutDashboard,
-  RotateCcw,
-  CalendarCheck,
-  FileText,
-  Sparkles,
-  Shield,
-  Briefcase,
-  Zap,
   Terminal,
-  Code2,
-  ClipboardList,
   Trophy,
   HelpCircle
 } from "lucide-react";
 import { Button, Badge, Kbd } from "../ui";
-
-const STUDY_MENU_ITEMS = [
-  {
-    to: "/coding-lab",
-    label: "Daily 15m Arena",
-    desc: "No-AI manual MERN coding drills",
-    icon: Terminal,
-    iconClass: "text-emerald-400",
-    matchPrefix: "/coding-lab",
-    excludeSearch: "tab=vibe"
-  },
-  {
-    to: "/coding-lab?tab=vibe",
-    label: "Vibe-to-Practice",
-    desc: "Turn AI snippets into manual drills",
-    icon: Code2,
-    iconClass: "text-indigo-400"
-  },
-  {
-    to: "/library",
-    label: "Library",
-    desc: "PDFs, notes & annotations",
-    icon: BookOpen,
-    iconClass: "text-emerald-400",
-    matchPrefix: "/document"
-  },
-  {
-    to: "/challenge",
-    label: "Roadmap",
-    desc: "Daily study challenges & plans",
-    icon: CalendarCheck,
-    iconClass: "text-amber-400",
-    matchPrefix: "/challenge"
-  },
-  {
-    to: "/revision",
-    label: "Revision",
-    desc: "Spaced flashcards & quick review",
-    icon: RotateCcw,
-    iconClass: "text-sky-400"
-  }
-];
-
-const INTERVIEW_MENU_ITEMS = [
-  {
-    to: "/interview/sprint",
-    label: "Due-Only Sprint",
-    desc: "Cross-set due recall queue",
-    icon: Zap,
-    iconClass: "text-amber-400"
-  },
-  {
-    to: "/interview",
-    label: "Interview Hub",
-    desc: "Technical Q&A & mock rounds",
-    icon: Mic,
-    iconClass: "text-indigo-400",
-    matchPrefix: "/interview"
-  },
-  {
-    to: "/self-intro",
-    label: "Self-Intro Studio",
-    desc: "Resume intro & project scripts",
-    icon: FileText,
-    iconClass: "text-emerald-400"
-  },
-  {
-    to: "/english-polisher",
-    label: "English Coach",
-    desc: "Fluency polisher & 50 topics",
-    icon: Sparkles,
-    iconClass: "text-cyan-400"
-  },
-  {
-    to: "/calm-interview",
-    label: "Calm Coach",
-    desc: "Anti-panic & rescue phrases",
-    icon: Shield,
-    iconClass: "text-rose-400"
-  },
-  {
-    to: "/resume-builder",
-    label: "ATS Resume Builder",
-    desc: "1-page role clones & PDF export",
-    icon: FileText,
-    iconClass: "text-amber-400"
-  }
-];
+import { NAV_GROUPS, isNavItemActive } from "../../config/navigation";
 
 export const Navbar = ({ onOpenCommandPalette }) => {
   const { user, logout } = useAuth();
@@ -120,16 +22,14 @@ export const Navbar = ({ onOpenCommandPalette }) => {
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [openMenu, setOpenMenu] = useState(null); // null | "study" | "interview"
+  const [openMenu, setOpenMenu] = useState(null);
   const navRef = useRef(null);
 
-  // Close dropdowns on route change
   useEffect(() => {
     setOpenMenu(null);
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
-  // Close dropdowns on outside click or Escape key
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (navRef.current && !navRef.current.contains(e.target)) {
@@ -156,29 +56,20 @@ export const Navbar = ({ onOpenCommandPalette }) => {
     navigate("/login");
   };
 
-  const isActive = (path) => location.pathname === path;
+  const tabletDropdownGroups = NAV_GROUPS.filter((g) =>
+    ["interview", "career", "study"].includes(g.id)
+  );
 
-  const isItemActive = (item) => {
-    if (item.to.includes("?")) {
-      return `${location.pathname}${location.search}` === item.to;
-    }
-    if (item.excludeSearch && location.search.includes(item.excludeSearch)) {
-      return false;
-    }
-    return isActive(item.to) || (item.matchPrefix && location.pathname.startsWith(item.matchPrefix));
-  };
-
-  const isGroupActive = (items) => items.some(isItemActive);
-
-  const renderDropdownGroup = (groupKey, label, GroupIcon, groupIconClass, items) => {
-    const isOpen = openMenu === groupKey;
-    const active = isGroupActive(items);
+  const renderDropdownGroup = (group) => {
+    const isOpen = openMenu === group.id;
+    const active = group.items.some((item) => isNavItemActive(item, location));
+    const GroupIcon = group.icon;
 
     return (
-      <div className="relative shrink-0">
+      <div key={group.id} className="relative shrink-0">
         <button
           type="button"
-          onClick={() => setOpenMenu(isOpen ? null : groupKey)}
+          onClick={() => setOpenMenu(isOpen ? null : group.id)}
           aria-expanded={isOpen}
           className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap cursor-pointer ${
             active || isOpen
@@ -186,8 +77,8 @@ export const Navbar = ({ onOpenCommandPalette }) => {
               : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
           }`}
         >
-          <GroupIcon size={13} className={groupIconClass} />
-          <span>{label}</span>
+          <GroupIcon size={13} className={group.iconClass} />
+          <span>{group.title}</span>
           <ChevronDown
             size={12}
             className={`text-zinc-400 transition-transform duration-150 ${isOpen ? "rotate-180 text-zinc-200" : ""}`}
@@ -196,9 +87,9 @@ export const Navbar = ({ onOpenCommandPalette }) => {
 
         {isOpen && (
           <div className="absolute left-0 top-full mt-2 w-64 rounded-lg bg-[#12151C] border border-white/[0.12] shadow-2xl p-1.5 z-50 space-y-0.5">
-            {items.map((item) => {
+            {group.items.map((item) => {
               const Icon = item.icon;
-              const itemActive = isItemActive(item);
+              const itemActive = isNavItemActive(item, location);
               return (
                 <Link
                   key={item.to}
@@ -251,16 +142,16 @@ export const Navbar = ({ onOpenCommandPalette }) => {
         </div>
       </Link>
 
-      {/* Tablet (md..lg) Navigation — hidden on lg+ because Sidebar takes over */}
+      {/* Tablet (md..lg) Navigation — mirrors NAV_GROUPS 1:1, hidden on lg+ because Sidebar takes over */}
       {user && (
         <nav
           ref={navRef}
-          className="hidden md:flex lg:hidden items-center gap-1.5 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium"
+          className="hidden md:flex lg:hidden items-center gap-1 bg-[#08090C] p-1 rounded-md border border-white/[0.08] text-xs font-medium"
         >
           <Link
             to="/dashboard"
-            className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
-              isActive("/dashboard")
+            className={`px-2.5 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
+              location.pathname === "/dashboard"
                 ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
                 : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
             }`}
@@ -269,27 +160,19 @@ export const Navbar = ({ onOpenCommandPalette }) => {
             <span>Dashboard</span>
           </Link>
 
-          {renderDropdownGroup("study", "Study", BookOpen, "text-amber-400", STUDY_MENU_ITEMS)}
-
-          {renderDropdownGroup(
-            "interview",
-            "Interview Prep",
-            Mic,
-            "text-indigo-400",
-            INTERVIEW_MENU_ITEMS
-          )}
-
           <Link
-            to="/apply-kit"
-            className={`px-3 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
-              isActive("/apply-kit")
+            to="/coding-lab"
+            className={`px-2.5 py-1.5 rounded-[5px] transition-colors flex items-center gap-1.5 select-none whitespace-nowrap shrink-0 ${
+              location.pathname.startsWith("/coding-lab")
                 ? "bg-[#1C202C] text-zinc-100 shadow-sm border border-white/[0.12] font-semibold"
                 : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent"
             }`}
           >
-            <Briefcase size={13} className="text-sky-400" />
-            <span>Apply Kit</span>
+            <Terminal size={13} className="text-emerald-400" />
+            <span>Coding Lab</span>
           </Link>
+
+          {tabletDropdownGroups.map(renderDropdownGroup)}
         </nav>
       )}
 
@@ -312,7 +195,7 @@ export const Navbar = ({ onOpenCommandPalette }) => {
         {user && (
           <button
             onClick={onOpenCommandPalette}
-            className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
+            className="flex lg:hidden items-center gap-2 h-8 px-2.5 rounded-md bg-[#08090C] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 hover:border-white/[0.14] transition-colors cursor-pointer whitespace-nowrap"
             title="Quick Jump (/ or Ctrl+K)"
           >
             <Search size={13} />
@@ -325,7 +208,7 @@ export const Navbar = ({ onOpenCommandPalette }) => {
           <div className="flex items-center gap-2">
             <Link
               to="/profile"
-              title="Open Profile & Bronze/Silver/Gold/Platinum Prizes"
+              title="Open Profile & Trophies"
               className={`flex items-center gap-2 text-xs font-mono border px-2 lg:px-2.5 py-1 rounded-md transition-colors ${
                 location.pathname === "/profile"
                   ? "bg-indigo-600/20 border-indigo-500/45 text-white"
@@ -360,11 +243,11 @@ export const Navbar = ({ onOpenCommandPalette }) => {
         )}
       </div>
 
-      {/* Mobile Controls */}
-      <div className="flex md:hidden items-center gap-1.5 shrink-0">
+      {/* Mobile Controls (<md) */}
+      <div className="flex md:hidden items-center gap-1.5">
         {user && (
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             icon={Search}
             onClick={() => {
@@ -397,7 +280,7 @@ export const Navbar = ({ onOpenCommandPalette }) => {
         )}
       </div>
 
-      {/* Mobile Menu Backdrop & Overlay */}
+      {/* Mobile Menu Overlay — uses exact same NAV_GROUPS */}
       {mobileMenuOpen && user && (
         <>
           <div
@@ -405,152 +288,61 @@ export const Navbar = ({ onOpenCommandPalette }) => {
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="absolute top-full left-0 right-0 border-b border-white/[0.08] p-4 pb-6 space-y-3 md:hidden shadow-2xl bg-[#0E1015] z-50 h-[calc(100dvh-53px)] overflow-y-auto flex flex-col justify-between">
-            <div className="space-y-3">
-            <div className="flex items-center gap-2.5 p-3 rounded-md bg-[#08090C] border border-white/[0.08]">
-              <div className="w-8 h-8 rounded-full bg-zinc-700 text-zinc-200 flex items-center justify-center font-bold text-xs shrink-0">
-                {user.name ? user.name.charAt(0).toUpperCase() : "U"}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h4 className="text-xs font-semibold text-zinc-100 truncate">{user.name}</h4>
-                <p className="text-[11px] font-mono text-zinc-400 truncate">{user.email}</p>
-              </div>
-            </div>
-
-          <div className="space-y-1">
-            <Link
-              to="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/dashboard")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <LayoutDashboard size={13} />
-                <span>Dashboard</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <div className="pt-2 pb-1 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-              Study & Revision
-            </div>
-            {STUDY_MENU_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                    isItemActive(item)
-                      ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Icon size={13} className={item.iconClass} />
-                    <span>{item.label}</span>
+            <div className="space-y-4">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.id} className="space-y-1">
+                  <div className="px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                    {group.title}
                   </div>
-                  <ChevronRight size={13} className="text-zinc-500" />
-                </Link>
-              );
-            })}
-
-            <div className="pt-2 pb-1 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-              Interview & Career
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isNavItemActive(item, location);
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
+                          active
+                            ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
+                            : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Icon size={13} className={item.iconClass} />
+                          <span>{item.label}</span>
+                        </div>
+                        <ChevronRight size={13} className="text-zinc-500" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-            {INTERVIEW_MENU_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                    isItemActive(item)
-                      ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Icon size={13} className={item.iconClass} />
-                    <span>{item.label}</span>
-                  </div>
-                  <ChevronRight size={13} className="text-zinc-500" />
-                </Link>
-              );
-            })}
 
-            <Link
-              to="/apply-kit?tab=tracker"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                `${location.pathname}${location.search}` === "/apply-kit?tab=tracker"
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <ClipboardList size={13} className="text-emerald-400" />
-                <span>Job Tracker (Log Applied Jobs)</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-
-            <Link
-              to="/apply-kit"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between transition-colors ${
-                isActive("/apply-kit")
-                  ? "bg-[#1C202C] text-zinc-100 font-semibold border border-white/[0.12]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Briefcase size={13} className="text-sky-400" />
-                <span>Job Apply Kit & HR Calls</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
+            <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
+              <Link
+                to="/help"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between bg-[#08090C] border border-white/[0.08] text-zinc-200 hover:border-cyan-400/40"
+              >
+                <div className="flex items-center gap-2">
+                  <HelpCircle size={13} className="text-cyan-400" />
+                  <span>Help &amp; User Guide</span>
+                </div>
+                <ChevronRight size={13} className="text-zinc-500" />
+              </Link>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={LogOut}
+                className="w-full min-h-[42px]"
+                onClick={handleLogout}
+              >
+                Logout Account
+              </Button>
+            </div>
           </div>
-          </div>
-
-          <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
-            <Link
-              to="/help"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between bg-[#08090C] border border-white/[0.08] text-zinc-200 hover:border-cyan-400/40"
-            >
-              <div className="flex items-center gap-2">
-                <HelpCircle size={13} className="text-cyan-400" />
-                <span>Help &amp; User Guide (मराठी / EN)</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-            <Link
-              to="/profile"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full p-2.5 rounded-md text-xs font-medium flex items-center justify-between bg-[#08090C] border border-white/[0.08] text-zinc-200 hover:border-amber-400/40"
-            >
-              <div className="flex items-center gap-2">
-                <Trophy size={13} className="text-amber-400" />
-                <span>Profile &amp; Prizes ({user?.name || "Account"})</span>
-              </div>
-              <ChevronRight size={13} className="text-zinc-500" />
-            </Link>
-            <Button
-              variant="danger"
-              size="sm"
-              icon={LogOut}
-              className="w-full min-h-[42px]"
-              onClick={handleLogout}
-            >
-              Logout Account
-            </Button>
-          </div>
-        </div>
         </>
       )}
     </header>

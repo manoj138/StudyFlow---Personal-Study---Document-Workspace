@@ -35,7 +35,6 @@ import {
   seedMernCurriculum,
   getDailySprint
 } from "../services/interviewService";
-import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -254,7 +253,7 @@ export const InterviewHubPage = () => {
   const bestOverallScore = sets.length > 0 ? Math.max(...sets.map((s) => s.bestScore || 0)) : 0;
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       {/* Header Command Strip */}
       <PageHeader
         breadcrumb="STUDYFLOW // INTERVIEW HUB"
@@ -286,9 +285,6 @@ export const InterviewHubPage = () => {
           </div>
         }
       />
-
-      {/* Unified 5-Step Interview Prep Journey */}
-      <InterviewJourneyBar activeStep="interview" />
 
       {/* Today's 15-Min Guided Interview Drill Strip */}
       <Card className="border-indigo-500/25 bg-gradient-to-r from-[#0E1015] via-[#121521] to-[#0E1015]">

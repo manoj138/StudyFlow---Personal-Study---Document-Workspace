@@ -48,7 +48,6 @@ import { useSpeechRecognition } from "../utils/speechRecognition";
 import { analyzeSpokenFluency } from "../utils/fluencyCoach";
 import { updateApplyVault, getApplyKitData } from "../services/applyKitService";
 import { useToast } from "../context/ToastContext";
-import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -559,34 +558,22 @@ export const SelfIntroPage = () => {
     : [];
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       <PageHeader
         title="Resume AI Studio & Self-Intro"
         description="Upload your Resume PDF to get easy, spoken-ready professional English self-introductions, STAR project pitches, cross-questions, ATS audit, and JD match."
         badge="Resume Studio"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="indigo"
-              size="sm"
-              icon={UploadCloud}
-              onClick={() => setUploadModalOpen(true)}
-            >
-              Upload Resume PDF
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Briefcase}
-              onClick={() => navigate("/apply-kit")}
-            >
-              Job Apply Kit & HR Calls
-            </Button>
-          </div>
+          <Button
+            variant="indigo"
+            size="sm"
+            icon={UploadCloud}
+            onClick={() => setUploadModalOpen(true)}
+          >
+            Upload Resume PDF
+          </Button>
         }
       />
-
-      <InterviewJourneyBar activeStep="intro" />
 
       {errorMsg && (
         <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">

@@ -25,7 +25,6 @@ import {
 } from "../services/englishPolisherService";
 import speechEngine from "../utils/speechSynthesis";
 import { useSpeechRecognition } from "../utils/speechRecognition";
-import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -308,15 +307,13 @@ export const EnglishPolisherPage = () => {
   });
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       <PageHeader
         breadcrumb="STUDYFLOW // ENGLISH COACH"
         title="Daily English Sentence Polisher"
         description="Speak or type your natural broken English — StudyFlow turns it into simple, grammatically correct, interview-ready English with clear explanations."
         badge="Spoken English"
       />
-
-      <InterviewJourneyBar activeStep="english" />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">

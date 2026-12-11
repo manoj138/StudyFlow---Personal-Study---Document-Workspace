@@ -144,7 +144,7 @@ const VAULT_FIELDS = [
 
 export const ApplyKitPage = () => {
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState("vault");
+  const [activeTab, setActiveTab] = useState("tracker");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
@@ -553,12 +553,20 @@ export const ApplyKitPage = () => {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6 font-sans">
       <PageHeader
-        breadcrumb="STUDYFLOW // JOB APPLY & HR CALL STUDIO"
-        title="Job Apply Kit & HR Call Coach"
-        description="Stop opening LinkedIn/GitHub tabs to copy links, get instant resume-based answers for job forms, cover letters & HR emails, and practice real incoming or follow-up HR calls."
-        badge={hasResumeProfile ? `Linked: ${resumeTitle}` : "Apply Faster"}
+        breadcrumb={
+          activeTab === "tracker"
+            ? "STUDYFLOW // JOB APPLICATION TRACKER"
+            : "STUDYFLOW // JOB APPLY & HR CALL STUDIO"
+        }
+        title={activeTab === "tracker" ? "Job Application Tracker" : "Apply Kit & HR Call Coach"}
+        description={
+          activeTab === "tracker"
+            ? "Log every job application across portals, paste the raw JD once, and compare interview callbacks per Resume clone."
+            : "Copy saved profile links in 1 click, draft tailored emails & form answers, and practice incoming or follow-up HR calls."
+        }
+        badge={hasResumeProfile ? `Linked: ${resumeTitle}` : "Career OS"}
       />
 
       {errorMsg && (

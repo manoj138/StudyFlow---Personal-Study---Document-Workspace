@@ -262,47 +262,21 @@ export const DashboardPage = () => {
   const calmSessionsCount = calmData?.recentSessions?.length || 0;
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto font-sans">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1440px] mx-auto font-sans">
       {/* Top Command Bar */}
       <PageHeader
         breadcrumb="STUDYFLOW // CAREER & STUDY COCKPIT"
         title={`Welcome back, ${user?.name || "Manoj"}`}
-        description="Full Stack Workspace • Active Interview, Speaking & Study Tracker"
+        description="Your daily overview — pick a step below or use the sidebar to jump anywhere."
         actions={
-          <>
-            <Button
-              variant="indigo"
-              size="sm"
-              icon={Terminal}
-              onClick={() => navigate("/coding-lab")}
-            >
-              Coding Lab
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={Mic}
-              onClick={() => navigate("/interview")}
-            >
-              Interview Hub
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={Briefcase}
-              onClick={() => navigate("/apply-kit")}
-            >
-              Apply Kit
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setShowSubjectModal(true)}
-            >
-              Add Track
-            </Button>
-          </>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Plus}
+            onClick={() => setShowSubjectModal(true)}
+          >
+            Add Track
+          </Button>
         }
       />
 
@@ -430,26 +404,10 @@ export const DashboardPage = () => {
             <Button
               variant="outline"
               size="sm"
-              icon={ClipboardList}
-              onClick={() => navigate("/apply-kit?tab=tracker")}
+              icon={Briefcase}
+              onClick={() => navigate("/apply-kit")}
             >
-              Job Tracker
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={PhoneCall}
-              onClick={() => navigate("/apply-kit?tab=incoming")}
-            >
-              HR Call Scripts
-            </Button>
-            <Button
-              variant="indigo"
-              size="sm"
-              icon={Sparkles}
-              onClick={() => navigate("/apply-kit?tab=writer")}
-            >
-              Write Cover / Email
+              Open Apply Kit
             </Button>
           </div>
         </CardContent>
@@ -880,37 +838,6 @@ export const DashboardPage = () => {
                   </Button>
                 </div>
               )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs uppercase font-mono tracking-wider text-zinc-400">
-                Workspace Shortcuts ({subjects.length} Tracks)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" icon={FileText} onClick={() => navigate("/self-intro")}>
-                Self-Intro
-              </Button>
-              <Button variant="outline" size="sm" icon={Sparkles} onClick={() => navigate("/english-polisher")}>
-                English Coach
-              </Button>
-              <Button variant="outline" size="sm" icon={Shield} onClick={() => navigate("/calm-interview")}>
-                Calm Coach
-              </Button>
-              <Button variant="outline" size="sm" icon={Briefcase} onClick={() => navigate("/apply-kit")}>
-                Apply Kit
-              </Button>
-              <Button variant="outline" size="sm" icon={FileText} onClick={() => navigate("/resume-builder")}>
-                ATS Resume
-              </Button>
-              <Button variant="outline" size="sm" icon={Terminal} onClick={() => navigate("/coding-lab")}>
-                Coding Lab {codingLabData?.stats ? `(${codingLabData.stats.totalSolved}/${codingLabData.stats.totalDrills})` : ""}
-              </Button>
-              <Button variant="outline" size="sm" icon={Plus} onClick={() => setShowSubjectModal(true)}>
-                New Track
-              </Button>
             </CardContent>
           </Card>
         </div>

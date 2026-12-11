@@ -34,7 +34,6 @@ import {
 } from "../services/resumeBuilderService";
 import { getJobApplications } from "../services/applyKitService";
 import { AtsResumeSheet } from "../components/resume/AtsResumeSheet";
-import { InterviewJourneyBar } from "../components/interview/InterviewJourneyBar";
 import {
   Button,
   Card,
@@ -513,7 +512,7 @@ export const ResumeBuilderPage = () => {
   const isOverflowing = pageFitPercent > 100;
 
   return (
-    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 max-w-[1600px] mx-auto space-y-4">
+    <div className="min-h-[calc(100dvh-53px)] text-zinc-100 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-4 font-sans">
       <div className="no-print space-y-4">
         <PageHeader
           breadcrumb="STUDYFLOW // 1-PAGE ATS RESUME BUILDER"
@@ -574,8 +573,6 @@ export const ResumeBuilderPage = () => {
             </div>
           }
         />
-
-        <InterviewJourneyBar activeStep="resume" />
 
         {errorMsg && (
           <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">
@@ -729,9 +726,42 @@ export const ResumeBuilderPage = () => {
       {draft && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* LEFT: Structured Editor */}
-          <div className={`no-print xl:col-span-5 space-y-4 min-w-0 ${mobilePane === "preview" ? "hidden xl:block" : "block"}`}>
-            <div className="w-full overflow-x-auto no-scrollbar">
-              <SegmentedTabs tabs={EDITOR_TABS} activeTab={activeTab} onChange={setActiveTab} />
+          <div className={`no-print xl:col-span-5 space-y-3 min-w-0 ${mobilePane === "preview" ? "hidden xl:block" : "block"}`}>
+            <div className="space-y-2 bg-[#0E1015] p-2.5 rounded-lg border border-white/[0.08]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 mr-1">Edit:</span>
+                {EDITOR_TABS.slice(0, 5).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === t.id
+                        ? "bg-indigo-600 text-white"
+                        : "bg-[#08090C] text-zinc-400 hover:text-zinc-200 border border-white/[0.06]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-white/[0.06]">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 mr-1">Optimize:</span>
+                {EDITOR_TABS.slice(5).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === t.id
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[#08090C] text-zinc-300 hover:text-white border border-white/[0.08]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <Card>
