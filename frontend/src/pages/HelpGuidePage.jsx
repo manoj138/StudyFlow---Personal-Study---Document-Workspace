@@ -279,9 +279,9 @@ const GUIDE_ITEMS = [
     mr: {
       what: "Naukri, LinkedIn, Indeed, Workday, Greenhouse वर shortlist होणारा 1-Page ATS Resume, Live Audit आणि Portal Copy Kit.",
       how: [
-        "तुमची जुनी PDF 'Import PDF' ने अपलोड करा किंवा Master Resume edit करा; 'Clone Role' ने MERN / React / Node वेगळे clones बनवा.",
-        "'ATS Audit' tab मध्ये 0–100 Shortlist Score पहा आणि कमजोर bullets पुढे 'Wand (Rewrite With Impact)' दाबा.",
-        "'Tailor JD' tab मध्ये कंपनीची JD पेस्ट करून Missing Keywords व Suggested Bullets 1-click add करा.",
+        "तुमची जुनी PDF 'Import PDF' ने अपलोड करा किंवा Master Resume मधील 'Edit' गटात (Basics..Education) बदल करा; 'Clone Role' ने MERN / React / Node वेगळे clones बनवा.",
+        "'Optimize' गटातील 'ATS Audit' मध्ये 0–100 Shortlist Score पहा आणि कमजोर bullets पुढे 'Wand (Rewrite With Impact)' दाबा.",
+        "'Optimize' मधील 'Tailor JD' मध्ये कंपनीची JD पेस्ट करून Missing Keywords व Suggested Bullets 1-click add करा.",
         "Preview वर 'ATS Bot View' तपासा, 'Portal Sync' मधून Naukri 250-char Headline व Skills copy करा, आणि 'Export .docx' किंवा 'Export PDF' डाउनलोड करा."
       ],
       result: "एक पानाची (`100% Fit`) स्वच्छ, machine-readable `.docx` आणि selectable-text `.pdf` तयार होते, ज्यामुळे सर्व portals वर ATS parser तुमचे नाव, skills आणि metrics अचूक वाचतो."
@@ -289,8 +289,8 @@ const GUIDE_ITEMS = [
     en: {
       what: "1-Page ATS Resume Studio with Role Cloning, 0–100 Shortlist Audit, Impact Rewriter, ATS Bot View, Portal Sync, and .docx/.pdf Export.",
       how: [
-        "Import your existing PDF/DOCX or edit Master Resume, then clone variants per target role.",
-        "Check 'ATS Audit' for weak verbs/missing metrics and use the Wand button to rewrite bullets.",
+        "Import your existing PDF/DOCX or refine content in the 'Edit' tabs (Basics..Education), then clone variants per target role.",
+        "Open the 'Optimize' tabs: check 'ATS Audit' for weak verbs/missing metrics and use the Wand button to rewrite bullets.",
         "Paste a JD in 'Tailor JD' to inject missing skills and suggested bullets in 1 click.",
         "Verify 'ATS Bot View', copy Naukri/LinkedIn fields in 'Portal Sync', and export clean `.docx` or `.pdf`."
       ],
@@ -327,7 +327,7 @@ const GUIDE_ITEMS = [
   {
     id: "apply-kit-vault",
     category: "career",
-    route: "/apply-kit",
+    route: "/apply-kit?tab=vault",
     icon: Briefcase,
     iconColor: "text-sky-400",
     title: "Apply Kit (Vault, HR Emails & Call Scripts)",
@@ -466,9 +466,9 @@ export const HelpGuidePage = () => {
   const categories = [
     { id: "all", label: isMr ? "सगळे Features" : "All Features", count: GUIDE_ITEMS.length },
     { id: "workspace", label: "Workspace", count: GUIDE_ITEMS.filter((i) => i.category === "workspace").length },
-    { id: "coding", label: "Coding Lab", count: GUIDE_ITEMS.filter((i) => i.category === "coding").length },
-    { id: "interview", label: "Interview Prep", count: GUIDE_ITEMS.filter((i) => i.category === "interview").length },
-    { id: "career", label: "Resume & Jobs", count: GUIDE_ITEMS.filter((i) => i.category === "career").length },
+    { id: "coding", label: "Coding", count: GUIDE_ITEMS.filter((i) => i.category === "coding").length },
+    { id: "interview", label: "Interview & Speaking", count: GUIDE_ITEMS.filter((i) => i.category === "interview").length },
+    { id: "career", label: "Career", count: GUIDE_ITEMS.filter((i) => i.category === "career").length },
     { id: "study", label: "Study", count: GUIDE_ITEMS.filter((i) => i.category === "study").length },
     { id: "profile", label: "Profile & Prizes", count: GUIDE_ITEMS.filter((i) => i.category === "profile").length }
   ];
