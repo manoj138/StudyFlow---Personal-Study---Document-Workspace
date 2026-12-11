@@ -25,8 +25,11 @@ import {
   EmptyState
 } from "./ui";
 import {
+  DEFAULT_CORE_PORTAL_IDS,
   EXPERIENCE_FILTER_OPTIONS,
   FRESHNESS_OPTIONS,
+  PORTAL_GROUPS,
+  PORTAL_PACKS,
   PORTAL_WORK_MODE_OPTIONS,
   QUICK_LOCATION_PRESETS,
   QUICK_ROLE_PRESETS,
@@ -35,7 +38,7 @@ import {
 } from "../utils/jobPortalLinks";
 
 const STORAGE_KEY_FILTERS = "studyflow_portal_search_filters_v1";
-const STORAGE_KEY_PORTALS = "studyflow_portal_selected_ids_v1";
+const STORAGE_KEY_PORTALS = "studyflow_portal_selected_ids_v2";
 const STORAGE_KEY_PRESETS = "studyflow_portal_search_presets_v1";
 
 const DEFAULT_FILTERS = {
@@ -84,7 +87,7 @@ export const PortalSearchTab = ({
 
   const [selectedPortalIds, setSelectedPortalIds] = useState(() => {
     const saved = readStoredJson(STORAGE_KEY_PORTALS, null);
-    if (!Array.isArray(saved)) return ALL_PORTAL_IDS;
+    if (!Array.isArray(saved)) return DEFAULT_CORE_PORTAL_IDS;
     const validIds = new Set(ALL_PORTAL_IDS);
     return saved.filter((id) => validIds.has(id));
   });
@@ -219,7 +222,7 @@ export const PortalSearchTab = ({
               icon={RotateCcw}
               onClick={() => {
                 setFilters(DEFAULT_FILTERS);
-                setSelectedPortalIds(ALL_PORTAL_IDS);
+                setSelectedPortalIds(DEFAULT_CORE_PORTAL_IDS);
                 setPopupWarning("");
               }}
             >
@@ -230,55 +233,89 @@ export const PortalSearchTab = ({
 
         <CardContent className="space-y-5">
           {/* 1. Trusted Portal Selector */}
-          <div className="space-y-2">
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <label className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                 1. Select Trusted Portals ({selectedPortalIds.length}/{TRUSTED_PORTALS.length})
               </label>
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                {PORTAL_PACKS.map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPortalIds(pack.portalIds);
+                      setPopupWarning("");
+                    }}
+                    className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white hover:border-indigo-500/40 cursor-pointer transition-colors"
+                  >
+                    {pack.label}
+                  </button>
+                ))}
                 <button
                   type="button"
-                  onClick={() => setSelectedPortalIds(ALL_PORTAL_IDS)}
-                  className="text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                  onClick={() => {
+                    setSelectedPortalIds(ALL_PORTAL_IDS);
+                    setPopupWarning("");
+                  }}
+                  className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/35 text-indigo-300 hover:text-indigo-200 cursor-pointer"
                 >
-                  Select All
+                  All ({TRUSTED_PORTALS.length})
                 </button>
-                <span className="text-zinc-600">•</span>
                 <button
                   type="button"
-                  onClick={() => setSelectedPortalIds([])}
-                  className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  onClick={() => {
+                    setSelectedPortalIds([]);
+                    setPopupWarning("");
+                  }}
+                  className="px-2 py-0.5 rounded border border-white/[0.08] text-zinc-400 hover:text-zinc-200 cursor-pointer"
                 >
                   Clear
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {TRUSTED_PORTALS.map((portal) => {
-                const isSelected = selectedPortalIds.includes(portal.id);
+            <div className="space-y-2.5">
+              {PORTAL_GROUPS.map((groupName) => {
+                const groupPortals = TRUSTED_PORTALS.filter((p) => p.group === groupName);
+                if (groupPortals.length === 0) return null;
                 return (
-                  <button
-                    key={portal.id}
-                    type="button"
-                    onClick={() => togglePortal(portal.id)}
-                    className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
-                      isSelected
-                        ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-200"
-                        : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/[0.16]"
-                    }`}
+                  <div
+                    key={groupName}
+                    className="flex flex-col sm:flex-row sm:items-start gap-2 pt-2 first:pt-0 border-t first:border-t-0 border-white/[0.05]"
                   >
-                    <span
-                      className={`w-3.5 h-3.5 rounded-[3px] flex items-center justify-center border ${
-                        isSelected
-                          ? "bg-indigo-500 border-indigo-400 text-white"
-                          : "border-zinc-600 bg-transparent"
-                      }`}
-                    >
-                      {isSelected && <Check size={10} strokeWidth={3} />}
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 sm:w-40 shrink-0 sm:pt-1.5">
+                      {groupName}
                     </span>
-                    <span>{portal.name}</span>
-                  </button>
+                    <div className="flex flex-wrap gap-1.5 flex-1">
+                      {groupPortals.map((portal) => {
+                        const isSelected = selectedPortalIds.includes(portal.id);
+                        return (
+                          <button
+                            key={portal.id}
+                            type="button"
+                            onClick={() => togglePortal(portal.id)}
+                            className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
+                              isSelected
+                                ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-200"
+                                : "bg-[#08090C] border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/[0.16]"
+                            }`}
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded-[3px] flex items-center justify-center border ${
+                                isSelected
+                                  ? "bg-indigo-500 border-indigo-400 text-white"
+                                  : "border-zinc-600 bg-transparent"
+                              }`}
+                            >
+                              {isSelected && <Check size={10} strokeWidth={3} />}
+                            </span>
+                            <span>{portal.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -486,6 +523,11 @@ export const PortalSearchTab = ({
                         <Badge variant={item.categoryVariant} size="sm">
                           {item.category}
                         </Badge>
+                        {item.group && (
+                          <Badge variant="outline" size="sm">
+                            {item.group}
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{item.description}</p>
                     </div>
