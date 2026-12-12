@@ -346,10 +346,16 @@ export const getDocumentById = async (req, res, next) => {
     const codeBlockMatches = document.extractedText?.match(/<pre class="studyflow-code-block[\s\S]*?<\/pre>/g) || [];
     const hasMarathiInsideCodeBlock = codeBlockMatches.some((blk) => /[\u0900-\u097F]/.test(blk));
 
+    const hasLeakedInlinePlaceholder =
+      typeof document.extractedText === "string" &&
+      (document.extractedText.includes("<<<INLINE_CODE_") ||
+        document.extractedText.includes("&lt;&lt;&lt;INLINE_CODE_"));
+
     if (
       document.fileType !== "youtube" &&
-      document.fileUrl &&
+      (document.fileUrl || (hasLeakedInlinePlaceholder && document.rawSourceText)) &&
       (!document.extractedText ||
+        hasLeakedInlinePlaceholder ||
         document.extractedText === "Document content extracted for reading." ||
         document.extractedText.includes("glass-card p-4 rounded-xl border-l-4") ||
         document.extractedText.includes("<code>let</code>") ||
@@ -360,14 +366,27 @@ export const getDocumentById = async (req, res, next) => {
         document.extractedText.includes('space-y-1 leading-relaxed"></div>') ||
         document.extractedText.includes('rounded-xl font-mono text-xs text-indigo-300 space-y-1 leading-relaxed"></div>'))
     ) {
-      const cleanRelPath = document.fileUrl.replace(/^[/\\]+/, "");
-      const filePath = path.join(BACKEND_ROOT, cleanRelPath);
-      if (fs.existsSync(filePath)) {
-        const processed = await processUploadedDocument(filePath, document.fileType, {
+      let processed = null;
+      if (document.fileUrl) {
+        const cleanRelPath = document.fileUrl.replace(/^[/\\]+/, "");
+        const filePath = path.join(BACKEND_ROOT, cleanRelPath);
+        if (fs.existsSync(filePath)) {
+          processed = await processUploadedDocument(filePath, document.fileType, {
+            formatPreset: document.formatPreset || "preserve_editorial",
+            customFormatPrompt: document.customFormatPrompt || "",
+            title: document.title
+          });
+        }
+      }
+      if (!processed && document.rawSourceText) {
+        processed = await processUploadedDocument(null, document.fileType || "md", {
           formatPreset: document.formatPreset || "preserve_editorial",
           customFormatPrompt: document.customFormatPrompt || "",
-          title: document.title
+          title: document.title,
+          rawSourceTextOverride: document.rawSourceText
         });
+      }
+      if (processed) {
         document.extractedText = processed.extractedText;
         document.totalPages = processed.totalPages;
         document.toc = processed.toc;

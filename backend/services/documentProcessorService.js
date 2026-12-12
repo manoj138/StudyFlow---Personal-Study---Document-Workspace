@@ -279,18 +279,18 @@ const escapeInlineHtml = (text = "") =>
 const applyInlineFormatting = (str) => {
   if (!str) return "";
 
-  // Protect inline `code` spans first (with escaped HTML inside) so markdown rules never corrupt code
+  // Protect inline `code` spans first (using delimiter chars unaffected by HTML escaping or Markdown rules)
   const inlineCodeTokens = [];
   let out = String(str)
     .replace(/(?:उदा\.\s*:?\s*)?`?(?:Click Me|Click Me!)`?/gi, () => {
       const idx = inlineCodeTokens.length;
       inlineCodeTokens.push('<span class="studyflow-demo-btn">Click Me</span>');
-      return `<<<INLINE_CODE_${idx}>>>`;
+      return `\uE000INLINECODE${idx}\uE001`;
     })
     .replace(/`([^`]+)`/g, (_, code) => {
       const idx = inlineCodeTokens.length;
       inlineCodeTokens.push(`<code class="studyflow-inline-code">${escapeInlineHtml(code)}</code>`);
-      return `<<<INLINE_CODE_${idx}>>>`;
+      return `\uE000INLINECODE${idx}\uE001`;
     });
 
   // Escape any remaining HTML outside code tokens before applying Markdown formatting
@@ -307,7 +307,7 @@ const applyInlineFormatting = (str) => {
     .replace(/(^|\s)_([^_\n]+)_(\s|$|[.,!?;:])/g, '$1<em class="italic text-slate-800 dark:text-slate-200">$2</em>$3')
     .replace(/~~(.*?)~~/g, '<del class="line-through text-slate-400 dark:text-slate-500">$1</del>');
 
-  return out.replace(/<<<INLINE_CODE_(\d+)>>>/g, (_, idx) => inlineCodeTokens[Number(idx)] ?? "");
+  return out.replace(/\uE000INLINECODE(\d+)\uE001/g, (_, idx) => inlineCodeTokens[Number(idx)] ?? "");
 };
 
 /**
